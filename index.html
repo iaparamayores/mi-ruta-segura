@@ -3,24 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ruta Segura - Para Mayores</title>
+    <title>Ruta Segura</title>
     <link rel="manifest" href="./manifest.json">
-    <meta name="theme-color" content="#1976d2">
+    <meta name="theme-color" content="#075447">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
         html, body { height: 100%; overflow: hidden; background-color: #f5f5f5; }
         .contenedor { height: 100%; display: flex; flex-direction: column; padding: 12px; gap: 10px; }
         .fila-superior { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
         .nombre-app { font-size: 22px; font-weight: bold; color: #222; text-align: center; flex: 1; padding: 0 10px; }
+        
         .boton-cuadrado { width: 70px; height: 70px; border: none; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); font-weight: bold; flex-shrink: 0; user-select: none; -webkit-user-select: none; }
         .boton-cuadrado .icono { font-size: 24px; margin-bottom: 4px; }
         .boton-cuadrado .texto { font-size: 11px; text-align: center; }
         #botonSOS { background-color: #d32f2f; color: white; position: relative; overflow: hidden; }
         #botonAjustes { background-color: #757575; color: white; }
-        #mapa { flex: 1; max-height: 60vh; border-radius: 12px; border: 3px solid #999; min-height: 200px; z-index: 1; }
-        #cajaMensaje { background-color: white; border: 2px solid #ccc; border-radius: 10px; padding: 10px; font-size: 18px; flex-shrink: 0; }
+        
+        #mapa { flex: 1; min-height: 280px; border-radius: 12px; border: 3px solid #999; z-index: 1; }
+        #cajaMensaje { background-color: white; border: 2px solid #ccc; border-radius: 10px; padding: 10px; font-size: 18px; flex-shrink: 0; text-align: center; }
+        
         .fila-botones-accion { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0; }
         .boton-accion-cuadrado { height: 70px; border: none; border-radius: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-weight: bold; font-size: 14px; color: white; user-select: none; -webkit-user-select: none; }
         .boton-accion-cuadrado .icono { font-size: 26px; margin-bottom: 4px; }
@@ -29,17 +34,20 @@
         #botonVoz { background-color: #1976d2; }
         #btnRutaRapida { background-color: #388e3c; }
         #botonVoz.escuchando { animation: pulsar 1.5s infinite; }
+        
         @keyframes pulsar { 0% { box-shadow: 0 0 0 0 rgba(25, 118, 210, 0.4); } 70% { box-shadow: 0 0 0 12px rgba(25, 118, 210, 0); } 100% { box-shadow: 0 0 0 0 rgba(25, 118, 210, 0); } }
+        
         #espacioConsejos { height: 70px; background-color: #fff3e0; border: 2px dashed #ffb74d; border-radius: 10px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 15px; color: #e65100; font-weight: bold; flex-shrink: 0; transition: opacity 0.3s ease-in-out; }
         footer { height: 50px; line-height: 50px; text-align: center; font-size: 14px; color: #555; background-color: #e8e8e8; border-radius: 8px; flex-shrink: 0; }
         .progreso-sos { position: absolute; bottom: 0; left: 0; width: 0%; height: 6px; background: rgba(255,255,255,0.85); transition: width 1.5s linear; }
+        
         #panelAjustes { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 85%; max-width: 350px; max-height: 85vh; overflow-y: auto; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); z-index: 100; }
         #panelAjustes h3 { margin-bottom: 15px; font-size: 20px; }
         #panelAjustes button { display: block; width: 100%; padding: 12px; margin: 8px 0; font-size: 17px; border: none; border-radius: 8px; background: #f0f0f0; cursor: pointer; }
-        #cerrarAjustes { background: #d32f2f; color: white; margin-top:15px; }
-        #botonSalir { background-color: #424242; color: white; }
+        #cerrarAjustes { background: #d32f2f !important; color: white !important; margin-top: 15px; }
         #inputDestino { display: none; width: 100%; padding: 12px; margin: 10px 0; font-size: 17px; border: 2px solid #1976d2; border-radius: 8px; }
         #btnBuscarDestino { display: none; width: 100%; padding: 12px; margin: 8px 0; font-size: 17px; border: none; border-radius: 8px; background: #1976d2; color: white; cursor: pointer; font-weight: bold; }
+        
         .panel-datos { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; padding: 16px; z-index: 200; }
         .panel-datos.visible { display: flex; }
         .panel-datos-contenido { width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 5px 18px rgba(0,0,0,0.35); }
@@ -58,70 +66,234 @@
         .dato-acciones button { flex: 1; padding: 8px; border: none; border-radius: 7px; font-size: 15px; cursor: pointer; }
         .btn-principal-dato { background: #e3f2fd; color: #0d47a1; }
         .btn-eliminar-dato { background: #ffebee; color: #b71c1c; }
+
+        @keyframes latidoFondo { 0%, 100% { background: rgba(180, 0, 0, 0.96); transform: scale(1); } 50% { background: rgba(235, 25, 25, 0.98); transform: scale(1.02); } }
+        @keyframes sirenaViva { 0%, 100% { transform: rotate(-10deg) scale(1); } 25% { transform: rotate(10deg) scale(1.2); } 50% { transform: rotate(-10deg) scale(1.05); } 75% { transform: rotate(10deg) scale(1.2); } }
+        #cartelSOS { animation: latidoFondo 0.9s ease-in-out infinite; }
+        #cartelSOS .sirena { display: inline-block; animation: sirenaViva 0.7s ease-in-out infinite; }
     </style>
+
+<style id="prototipo-estetico-ruta-segura">
+  :root {
+    --cv-ink:#18302f;
+    --cv-muted:#6d7e7b;
+    --cv-paper:#f5f7f4;
+    --cv-card:#ffffff;
+    --cv-line:#e2e9e5;
+    --cv-teal:#0b6b5b;
+    --cv-teal-deep:#075447;
+    --cv-mint:#dff4ec;
+    --cv-lime:#b8dd66;
+    --cv-amber:#f7b955;
+    --cv-red:#d54b4b;
+    --cv-blue:#4c82b8;
+  }
+  * { font-family:'DM Sans', Arial, Helvetica, sans-serif; }
+  html, body { background:var(--cv-paper); color:var(--cv-ink); }
+  .contenedor { max-width:1120px; margin:0 auto; padding:14px 18px; gap:12px; }
+  .fila-superior {
+    background:var(--cv-teal-deep); color:white; border-radius:20px;
+    padding:12px 14px; box-shadow:0 10px 26px rgba(7,84,71,.18);
+  }
+  .nombre-app { color:#fff; font-family:Georgia, serif; font-size:clamp(21px,4vw,29px); letter-spacing:-.035em; }
+  .boton-cuadrado { width:70px; height:62px; border-radius:16px; box-shadow:none; transition:transform .18s ease, filter .18s ease; }
+  .boton-cuadrado:active, .boton-accion-cuadrado:active { transform:scale(.97); }
+  #botonSOS { background:var(--cv-red); border:2px solid rgba(255,255,255,.35); }
+  #botonAjustes { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); }
+  #nube-indicator {
+    margin:0 2px 0 2px !important; border:1px solid var(--cv-line);
+    background:var(--cv-card) !important; color:var(--cv-muted) !important;
+    border-radius:14px !important; box-shadow:0 4px 14px rgba(22,54,48,.04);
+  }
+  #mapa { min-height:280px; border:0; border-radius:20px; box-shadow:0 10px 28px rgba(22,54,48,.10); }
+  #cajaMensaje { background:var(--cv-card); border:1px solid var(--cv-line); border-radius:15px; color:var(--cv-ink); font-weight:700; box-shadow:0 5px 18px rgba(22,54,48,.05); }
+  .fila-botones-accion { gap:10px; }
+  .boton-accion-cuadrado {
+    min-height:70px; height:auto; border-radius:17px; box-shadow:0 5px 14px rgba(22,54,48,.08);
+    border:1px solid rgba(255,255,255,.45); transition:transform .18s ease, filter .18s ease;
+  }
+  #btnCompartir { background:var(--cv-amber); color:#604817; }
+  #btnLlegueBien { background:var(--cv-teal); }
+  #botonVoz { background:var(--cv-blue); }
+  #btnCirculoVital { background:var(--cv-teal-deep) !important; }
+  #espacioConsejos {
+    height:70px; background:var(--cv-mint); border:1px solid #cce8dc;
+    border-radius:16px; color:var(--cv-teal-deep); font-size:14px;
+  }
+  footer { height:42px; line-height:42px; background:transparent; color:var(--cv-muted); }
+  #panelAjustes, .panel-datos-contenido {
+    border-radius:24px; box-shadow:0 22px 70px rgba(14,31,28,.25);
+  }
+  #panelAjustes button, #guardarDato { border-radius:14px; }
+  #panelAjustes h3, .panel-datos-cabecera h3 { color:var(--cv-teal-deep); font-family:Georgia,serif; }
+  #inputDestino, .form-datos input { border-color:#cce8dc; background:#fbfdfc; }
+  #btnBuscarDestino, #guardarDato { background:var(--cv-teal); }
+  .panel-datos { background:rgba(14,31,28,.62); }
+  .dato-item { border-color:var(--cv-line); border-radius:14px; background:#fbfdfc; }
+  .dato-vacio { border-radius:14px; background:var(--cv-paper); color:var(--cv-muted); }
+  .btn-principal-dato { background:var(--cv-mint); color:var(--cv-teal-deep); }
+  #cartelSOS { animation:latidoFondoSuave .9s ease-in-out infinite; }
+  @keyframes latidoFondoSuave { 0%,100% { background:rgba(167,42,42,.96); } 50% { background:rgba(213,75,75,.98); } }
+  @media (max-width:620px) {
+    .contenedor { padding:10px 12px; }
+    .fila-superior { border-radius:17px; padding:10px; }
+    .nombre-app { font-size:20px; }
+    #mapa { min-height:260px; border-radius:17px; }
+    .boton-accion-cuadrado { min-height:68px; }
+  }
+</style>
+
+
+<style id="prototipo-estetico-v2">
+  /* Sistema visual refinado: iconografía sobria, sin emojis y con jerarquía semántica. */
+  .boton-cuadrado .icono, .boton-accion-cuadrado .icono {
+    position:relative; display:grid; place-items:center; width:30px; height:30px;
+    margin:0 auto 5px; font-size:0; color:currentColor;
+  }
+  .icon-alert::before {
+    content:'!'; display:grid; place-items:center; width:25px; height:25px;
+    border:2px solid currentColor; border-radius:50%; font-size:17px; font-weight:900;
+  }
+  .icon-settings::before { content:'☷'; font-size:28px; line-height:1; font-weight:800; }
+  .icon-pin::before { content:'⌖'; font-size:31px; line-height:1; font-weight:700; }
+  .icon-home::before { content:'⌂'; font-size:30px; line-height:1; font-weight:700; }
+  .icon-voice::before { content:'◉'; font-size:28px; line-height:1; font-weight:700; }
+  .icon-circle::before { content:'○'; font-size:32px; line-height:1; font-weight:800; }
+  #botonSOS .texto { letter-spacing:.06em; }
+  #botonSOS .texto::after { content:' · 3 seg'; display:block; font-size:9px; letter-spacing:0; opacity:.82; margin-top:2px; }
+  #botonAjustes .texto, #btnCompartir span:last-child, #btnLlegueBien span:last-child,
+  #botonVoz span:last-child, #btnCirculoVital span:last-child { letter-spacing:.01em; }
+  #mapa { border:1px solid var(--cv-line); }
+  #cajaMensaje { min-height:48px; display:flex; align-items:center; justify-content:center; }
+  #espacioConsejos { text-align:left; padding-left:18px; }
+  #espacioConsejos::before { content:'i'; display:inline-grid; place-items:center; width:22px; height:22px; margin-right:8px; border:1px solid currentColor; border-radius:50%; font-weight:900; }
+  #panelAjustes { width:min(92vw,430px); max-width:430px; padding:24px; background:#fbfdfc; }
+  #panelAjustes h3 { font-size:24px; letter-spacing:-.025em; padding-bottom:12px; border-bottom:1px solid var(--cv-line); }
+  #panelAjustes hr { border:0 !important; border-top:1px solid var(--cv-line) !important; margin:18px 0 !important; }
+  #panelAjustes > button { min-height:48px; border:1px solid var(--cv-line); color:var(--cv-ink); background:#fff; box-shadow:0 3px 9px rgba(22,54,48,.04); }
+  #panelAjustes > button:hover { filter:brightness(.98); }
+  #btnRuta, #btnBuscarDestino { border-color:#b9ded2 !important; }
+  #btnContactos, #btnGenerarCodigo { border-color:#b9ded2 !important; }
+  #btnZonasSeguras { border-color:#c8dff0 !important; }
+  #btnTestNotificacion, #btnProbarGeofencing, #btnReactivarPush { border-style:solid !important; }
+  #cerrarAjustes { border:0 !important; background:var(--cv-red) !important; }
+  #nube-indicator::before { content:'●'; margin-right:7px; color:var(--cv-teal); font-size:11px; }
+  #nube-indicator { letter-spacing:.01em; }
+  .panel-datos-contenido h3, #modalHistorial h3, #modalZonas h3 { font-family:Georgia,serif !important; }
+  @media (max-width:620px) {
+    #panelAjustes { width:calc(100vw - 24px); max-height:88vh; }
+    #espacioConsejos { padding-left:12px; }
+  }
+</style>
+
 </head>
 <body>
     <div class="contenedor">
         <div class="fila-superior">
             <button id="botonSOS" class="boton-cuadrado">
-                <span class="icono">&#128681;</span>
-                <span class="texto">EMERGENCIA</span>
+                <span class="icono icon-alert" aria-hidden="true"></span>
+                <span class="texto">SOS</span>
                 <div class="progreso-sos"></div>
             </button>
-            <div class="nombre-app">&#129517; RUTA SEGURA</div>
+            <div class="nombre-app">RUTA SEGURA</div>
             <button id="botonAjustes" class="boton-cuadrado">
-                <span class="icono">&#9881;</span>
+                <span class="icono icon-settings" aria-hidden="true"></span>
                 <span class="texto">AJUSTES</span>
             </button>
         </div>
+        
+        <!-- Indicador de conexión a la nube -->
+        <div id="nube-indicator" style="background:#f3f4f6;padding:8px;border-radius:8px;text-align:center;font-size:14px;font-weight:bold;color:#6b7280;margin:0 12px 10px 12px;">
+             Verificando conexión...
+        </div>
+
         <div id="mapa"></div>
-        <div id="cajaMensaje">&#9989; Todo listo</div>
+        <div id="cajaMensaje"> Todo listo</div>
+
         <div class="fila-botones-accion">
-            <button id="btnCompartir" class="boton-accion-cuadrado">
-                <span class="icono">&#128205;</span>
-                <span>Compartir</span>
-            </button>
-            <button id="btnLlegueBien" class="boton-accion-cuadrado">
-                <span class="icono">&#127968;</span>
-                <span>Llegu&#233; bien</span>
-            </button>
-            <button id="botonVoz" class="boton-accion-cuadrado">
-                <span class="icono">&#127908;</span>
-                <span>Hablar</span>
-            </button>
-            <button id="btnRutaRapida" class="boton-accion-cuadrado">
-                <span class="icono">&#129517;</span>
-                <span>Ir a...</span>
-            </button>
+            <button id="btnCompartir" class="boton-accion-cuadrado"><span class="icono icon-pin" aria-hidden="true"></span><span>Compartir</span></button>
+            <button id="btnLlegueBien" class="boton-accion-cuadrado"><span class="icono icon-home" aria-hidden="true"></span><span>Llegué bien</span></button>
+            <button id="botonVoz" class="boton-accion-cuadrado"><span class="icono icon-voice" aria-hidden="true"></span><span>Hablar</span></button>
+         <button id="btnCirculoVital" class="boton-accion-cuadrado" style="background:#059669;">
+    <span class="icono icon-circle" aria-hidden="true"></span>
+    <span>Mi círculo</span>
+</button>
         </div>
-        <div id="espacioConsejos">
-            &#128161; Consejo: Manten&#233; presionado el bot&#243;n &#128681; por 2 segundos en caso de emergencia.
-        </div>
+
+        <div id="espacioConsejos">Consejo de seguridad · Mantené presionado SOS para pedir ayuda.</div>
         <footer>Sugerencias a: iaparamayoresapp@gmail.com</footer>
     </div>
+
     <div id="panelAjustes">
-        <h3>&#128203; Mis Datos y Ayuda</h3>
+        <h3> Mis Datos y Ayuda</h3>
         <input type="text" id="inputDestino" placeholder="Escribí tu destino (ej: Plaza San Martín)">
-        <button id="btnBuscarDestino">&#128269; Buscar ruta</button>
-        <button id="btnRuta">&#129517; ¿CÓMO LLEGO A...?</button>
-        <button id="btnLinterna" style="background:#fff9c4; color:#f57f17;">&#128294; Linterna</button>
-        <button id="btnLugares">&#128204; Mis Lugares guardados</button>
-        <button id="btnContactos">&#128101; Contactos de confianza</button>
+        <button id="btnBuscarDestino"> Buscar ruta</button>
+        <button id="btnRuta"> ¿CÓMO LLEGO A...?</button>
+        <button id="btnLinterna" style="background:#fff9c4; color:#f57f17;"> Linterna</button>
+        <button id="btnLugares"> Mis Lugares guardados</button>
+        <button id="btnZonasSeguras" style="background:#e0f2fe; color:#0369a1; font-weight:bold;"> Zonas Seguras (Geocercas)</button>
+        <button id="btnTestNotificacion" style="background:#fef3c7; color:#92400e; font-weight:bold; border:2px dashed #fbbf24;"> Enviar notificación de prueba</button>
+        <button id="btnProbarGeofencing" style="background:#fef3c7; color:#92400e; font-weight:bold; border:2px dashed #fbbf24;"> PROBAR Geofencing (temporal)</button>
+        <button id="btnReactivarPush" style="background:#fef3c7; color:#92400e; font-weight:bold; border:2px dashed #fbbf24; padding:15px; font-size:1.1rem;">
+             Reactivar Notificaciones Push
+        </button>
+        <p id="msgReactivar" style="font-size:0.85rem; color:#6b7280; text-align:center; margin-top:5px;"></p>
+        <button id="btnContactos"> Contactos de confianza</button>
         <hr style="margin:15px 0; border: 1px solid #eee;">
-        <p style="font-size:16px; color:#d32f2f; font-weight:bold; margin-bottom:10px;">&#128680; Ayuda Inmediata:</p>
-        <button id="btnSalud" style="background:#e8f5e9; color:#2e7d32;">&#127973; Buscar Centro de Salud / Farmacia</button>
-        <button id="btnPolicia" style="background:#ffebee; color:#c62828;">&#128110; Llamar a Policía / Emergencias</button>
-        <button id="btnHospital" style="background:#fff3e0; color:#e65100;">&#128657; Buscar Hospital con Guardia</button>
+        
+        <p style="font-size:16px; color:#d32f2f; font-weight:bold; margin-bottom:10px;"> Ayuda Inmediata:</p>
+        <button id="btnSalud" style="background:#e8f5e9; color:#2e7d32;"> Buscar Centro de Salud / Farmacia</button>
+        <button id="btnPolicia" style="background:#ffebee; color:#c62828;"> Llamar a Policía / Emergencias</button>
+        <button id="btnHospital" style="background:#fff3e0; color:#e65100;"> Buscar Hospital con Guardia</button>
         <hr style="margin:15px 0; border: 1px solid #eee;">
-        <p style="font-size:16px; color:#1976d2; font-weight:bold; margin-bottom:10px;">&#128205; Destinos útiles:</p>
-        <button id="btnBanco" style="background:#e3f2fd; color:#0d47a1;">&#127974; Buscar Banco / Cajero</button>
-        <button id="btnSuper" style="background:#f3e5f5; color:#4a148c;">&#128722; Buscar Supermercado</button>
-        <button id="btnPlaza" style="background:#e8f5e9; color:#2e7d32;">&#127795; Buscar Plaza / Iglesia</button>
+        
+        <p style="font-size:16px; color:#1976d2; font-weight:bold; margin-bottom:10px;"> Destinos útiles:</p>
+        <button id="btnBanco" style="background:#e3f2fd; color:#0d47a1;"> Buscar Banco / Cajero</button>
+        <button id="btnSuper" style="background:#f3e5f5; color:#4a148c;"> Buscar Supermercado</button>
+        <button id="btnPlaza" style="background:#e8f5e9; color:#2e7d32;"> Buscar Plaza / Iglesia</button>
         <hr style="margin:15px 0; border: 1px solid #eee;">
-        <button id="botonSalir" style="background:#424242; color:white;">&#128682; SALIR DE LA APP</button>
-        <button id="cerrarAjustes" style="background:#d32f2f; color:white;">&#10060; Cerrar</button>
-        <button id="btnInstalarManual" style="background:#1976d2; color:white; margin-top:10px; display:none;">📲 Instalar aplicación en el celular</button>
+        
+        <button id="btnInstalarManual" style="background:#1976d2; color:white; margin-top:10px; display:none;"> Instalar aplicación en el celular</button>
+        <button id="btnAvisos" style="display:none; width:100%;padding:14px;font-size:18px;margin:6px 0;background:#6a1b9a;color:#fff;border:none;border-radius:12px;font-weight:bold;"> Activar avisos (suena con el celu cerrado)</button>
+        <button id="btnGenerarCodigo" style="width:100%;padding:14px;font-size:18px;margin:6px 0;background:#059669;color:#fff;border:none;border-radius:12px;font-weight:bold;"> Generar código para mi Cuidador</button>
+        <button id="btnResetRol" style="width:100%;padding:12px;font-size:16px;margin:10px 0;background:#9ca3af;color:#fff;border:none;border-radius:10px;font-weight:bold;"> Resetear rol (solo pruebas)</button>
+        
+        <!-- Botón Premium: solo visible para Cuidadores con suscripción activa -->
+        <button id="btnVerUbicacionUsuario" style="display:none; width:100%; padding:14px; font-size:18px; margin:6px 0; background:#7c3aed; color:#fff; border:none; border-radius:12px; font-weight:bold;"> Ver ubicación del Usuario</button>
+        <!-- Botón para ver historial de actividad (solo Cuidador) -->
+        <button id="btnVerHistorial" style="display:none; width:100%; padding:14px; font-size:16px; margin:6px 0; background:#0ea5e9; color:#fff; border:none; border-radius:12px; font-weight:bold;">
+             Ver historial de actividad
+        </button>
+        <!-- Botón para que el Cuidador ingrese el código del Usuario -->
+<button id="btnIngresarCodigo" style="display:none; width:100%; padding:14px; font-size:16px; margin:6px 0; background:#0ea5e9; color:#fff; border:none; border-radius:12px; font-weight:bold;">
+     Ingresar código de vinculación
+</button>
+<p id="msgVinculacion" style="font-size:12px; color:#059669; text-align:center; margin-top:5px; display:none;"></p>
+        
+        <div style="border-top:2px solid #e5e7eb; margin:15px 0; padding-top:15px;">
+            <p style="font-size:14px; color:#4b5563; margin-bottom:10px; text-align:center;">Configuración de rol</p>
+            <label style="display:flex; align-items:center; justify-content:center; gap:10px; cursor:pointer; font-size:16px; color:#1f2937;">
+                <input type="checkbox" id="chkEsUsuario" style="width:22px; height:22px;">
+                <span>Este es el celular del <strong>Usuario</strong> (adulto mayor)</span>
+            </label>
+            <p id="avisoRol" style="font-size:13px; color:#6b7280; text-align:center; margin-top:8px;"></p>
+        </div>
+        
+        <div style="border-top:2px solid #e5e7eb; margin:15px 0; padding-top:15px;">
+            <p style="font-size:14px; color:#4b5563; margin-bottom:10px; text-align:center;">Conectá tu anillo/pulsera Moko para usar el botón SOS físico</p>
+            <button id="btnConectarBLE" style="width:100%;padding:14px;font-size:18px;margin:6px 0;background:#7c3aed;color:#fff;border:none;border-radius:12px;font-weight:bold;"> Conectar Anillo Moko (BLE)</button>
+            <p id="estadoBLE" style="font-size:14px; color:#6b7280; margin-top:8px; text-align:center;">Estado: Desconectado</p>
+        </div>
+        
+        <div id="codigoGenerado" style="display:none;background:#fff3cd;border:2px solid #ffc107;border-radius:12px;padding:20px;text-align:center;margin:10px 0;">
+            <p style="font-size:16px;margin:0 0 10px 0;color:#856404;">Tu código es:</p>
+            <p id="codigoTexto" style="font-size:48px;font-weight:bold;color:#059669;letter-spacing:8px;margin:10px 0;"></p>
+            <p style="font-size:14px;color:#856404;margin:10px 0 0 0;">Mostrale este código a tu Cuidador (es permanente)</p>
+            <button id="btnCerrarCodigo" style="margin-top:15px;padding:10px 20px;background:#6c757d;color:white;border:none;border-radius:8px;">Cerrar</button>
+        </div>
+        <button id="cerrarAjustes" style="background:#d32f2f; color:white; width:100%; padding:12px; font-size:16px; margin-top:15px; border:none; border-radius:12px; font-weight:bold;"> Cerrar</button>
     </div>
+
     <div id="panelDatos" class="panel-datos" aria-hidden="true">
         <div class="panel-datos-contenido" role="dialog" aria-modal="true" aria-labelledby="tituloDatos">
             <div class="panel-datos-cabecera">
@@ -136,380 +308,2373 @@
             <div id="listaDatos"></div>
         </div>
     </div>
+
+    <!-- PANTALLA DE BIENVENIDA (aparece 1 día después de la primera apertura, solo a Cuidadores) -->
+    <div id="modalBienvenida" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:white; border-radius:16px; padding:30px; max-width:320px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+            <div style="font-size:50px; margin-bottom:15px;"></div>
+            <h2 style="color:#1976d2; margin-bottom:10px; font-size:22px;">¡Bienvenido a Ruta Segura!</h2>
+            <p style="color:#4b5563; font-size:16px; margin-bottom:20px; line-height:1.4;">
+                Para cuidar a tu familiar, necesitamos activar las alertas de emergencia.
+            </p>
+            <p style="color:#059669; font-size:14px; font-weight:bold; margin-bottom:25px;">
+                 Incluimos 14 días de prueba Premium GRATIS.
+            </p>
+            <button id="btnBienvenidaActivar" style="width:100%; padding:14px; font-size:18px; background:#6a1b9a; color:white; border:none; border-radius:12px; font-weight:bold; cursor:pointer; margin-bottom:10px;">
+                 Activar Alertas y Comenzar
+            </button>
+            <button id="btnBienvenidaCerrar" style="width:100%; padding:10px; font-size:14px; background:#f3f4f6; color:#4b5563; border:none; border-radius:8px; cursor:pointer;">
+                Hacerlo más tarde
+            </button>
+            </div>
+    </div>
+            <!-- Modal de Historial de Actividad -->
+    <div id="modalHistorial" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:white; border-radius:16px; padding:25px; max-width:400px; width:100%; max-height:80vh; overflow-y:auto; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 style="color:#1976d2; font-size:20px; margin:0;"> Historial de Actividad</h3>
+                <button id="btnCerrarHistorial" style="background:none; border:none; font-size:24px; cursor:pointer; color:#6b7280;"></button>
+            </div>
+            <div id="listaHistorial" style="display:flex; flex-direction:column; gap:10px;">
+                <p style="text-align:center; color:#6b7280;">Cargando...</p>
+            </div>
+        </div>
+    </div>
+    
+<!-- Modal de Zonas Seguras -->
+    <div id="modalZonas" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:white; border-radius:16px; padding:25px; max-width:400px; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 style="color:#0369a1; font-size:20px; margin:0;"> Zonas Seguras</h3>
+                <button id="btnCerrarZonas" style="background:none; border:none; font-size:24px; cursor:pointer; color:#6b7280;"></button>
+            </div>
+            
+            <p style="font-size:14px; color:#4b5563; margin-bottom:15px;">Parate en el lugar y tocá el botón para guardar sus coordenadas exactas.</p>
+            
+            <button id="btnObtenerGPS" style="width:100%; padding:12px; background:#0ea5e9; color:white; border:none; border-radius:8px; font-weight:bold; margin-bottom:15px; font-size:16px;">
+                 Obtener mi ubicación actual
+            </button>
+
+            <div id="formZona" style="display:none; background:#f0f9ff; padding:15px; border-radius:8px; margin-bottom:15px;">
+                <p style="font-size:12px; color:#0369a1; margin:0 0 10px 0;"> Coordenadas obtenidas. Completá los datos:</p>
+                <input type="text" id="inputNombreZona" placeholder="Nombre (ej: Casa, Plaza)" style="width:100%; padding:10px; margin-bottom:10px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+                <input type="number" id="inputRadioZona" placeholder="Radio en metros (ej: 200)" value="200" style="width:100%; padding:10px; margin-bottom:10px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+                <button id="btnGuardarZona" style="width:100%; padding:12px; background:#059669; color:white; border:none; border-radius:8px; font-weight:bold; font-size:16px;">
+                     Guardar Zona Segura
+                </button>
+            </div>
+
+            <h4 style="margin:15px 0 10px 0; color:#1f2937;">Tus zonas guardadas:</h4>
+            <div id="listaZonas" style="display:flex; flex-direction:column; gap:10px;">
+                <p style="text-align:center; color:#6b7280; font-size:14px;">Cargando...</p>
+            </div>
+        </div>
+    </div>
+    <!-- MODAL DE CONFIGURACIÓN OBLIGATORIA (Solo para Cuidadores) -->
+    <div id="modalConfigObligatoria" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:white; border-radius:16px; padding:30px; max-width:340px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+            <div style="font-size:50px; margin-bottom:15px;"></div>
+            <h2 style="color:#1976d2; margin-bottom:15px; font-size:22px;">Configuración de Seguridad</h2>
+            <p style="color:#4b5563; font-size:16px; margin-bottom:20px; line-height:1.5;">
+                Para que <strong>Ruta Segura</strong> pueda avisarte si tu familiar sale de noche o no se mueve en todo el día, <strong>es obligatorio activar las alertas</strong>.
+            </p>
+            <p style="color:#059669; font-size:14px; font-weight:bold; margin-bottom:25px; background:#ecfdf5; padding:10px; border-radius:8px;">
+                 El celular sonará y vibrará ante cualquier emergencia.
+            </p>
+            <button id="btnActivarObligatorio" style="width:100%; padding:16px; font-size:18px; background:#6a1b9a; color:white; border:none; border-radius:12px; font-weight:bold; cursor:pointer; margin-bottom:10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                 ACTIVAR ALERTAS (Obligatorio)
+            </button>
+            <p style="font-size:12px; color:#9ca3af; margin-top:15px;">Solo se te pedirá una vez. Tus datos están seguros.</p>
+        </div>
+    </div>
+    
     <script>
-        const botonSOS = document.getElementById('botonSOS');
-        const progresoSOS = document.querySelector('.progreso-sos');
-        const botonVoz = document.getElementById('botonVoz');
-        const cajaMensaje = document.getElementById('cajaMensaje');
-        const btnCompartir = document.getElementById('btnCompartir');
-        const btnLlegueBien = document.getElementById('btnLlegueBien');
-        const botonAjustes = document.getElementById('botonAjustes');
-        const panelAjustes = document.getElementById('panelAjustes');
-        const cerrarAjustes = document.getElementById('cerrarAjustes');
-        const botonSalir = document.getElementById('botonSalir');
-        const btnRuta = document.getElementById('btnRuta');
-        const btnRutaRapida = document.getElementById('btnRutaRapida');
-        const btnSalud = document.getElementById('btnSalud');
-        const btnPolicia = document.getElementById('btnPolicia');
-        const btnHospital = document.getElementById('btnHospital');
-        const btnBanco = document.getElementById('btnBanco');
-        const btnSuper = document.getElementById('btnSuper');
-        const btnPlaza = document.getElementById('btnPlaza');
-        const btnLugares = document.getElementById('btnLugares');
-        const btnContactos = document.getElementById('btnContactos');
-        const btnLinterna = document.getElementById('btnLinterna');
-        const espacioConsejos = document.getElementById('espacioConsejos');
-        const inputDestino = document.getElementById('inputDestino');
-        const btnBuscarDestino = document.getElementById('btnBuscarDestino');
-        const panelDatos = document.getElementById('panelDatos');
-        const tituloDatos = document.getElementById('tituloDatos');
-        const cerrarDatos = document.getElementById('cerrarDatos');
-        const inputDatoNombre = document.getElementById('inputDatoNombre');
-        const inputDatoValor = document.getElementById('inputDatoValor');
-        const guardarDato = document.getElementById('guardarDato');
-        const listaDatos = document.getElementById('listaDatos');
-        let miUbicacion = null, reconocimiento = null;
-        let temporizadorSOS = null, sosActivo = false;
-        let mapaLeaflet = null, marcadorUsuario = null;
-        let linternaActiva = false, linternaStream = null;
-        const CLAVE_LUGARES = 'rutaSegura_lugares_v1';
-        const CLAVE_CONTACTOS = 'rutaSegura_contactos_v1';
-        let tipoDatoActual = 'lugares';
+    // =========================================================================
+    // 1. CONFIGURACIÓN Y VARIABLES GLOBALES
+    // =========================================================================
+    const SUPABASE_URL = 'https://vqezdcdalprvjdtdrqzx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5RI8bz70kqj7H2TIX6H8uQ_LlZnQtKO';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        function claveDatosActual() {
-            return tipoDatoActual === 'lugares' ? CLAVE_LUGARES : CLAVE_CONTACTOS;
+    function esUuid(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || ''); }
+    function nuevoUuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    }
+        // Chequeo de vencimiento de Notificaciones Push
+(function chequearVencimientoPush() {
+    const premiumFin = localStorage.getItem('cv_premium_fin'); // O 'rs_premium_fin' para Ruta
+    if (premiumFin) {
+        const hoy = new Date();
+        const vencimiento = new Date(premiumFin);
+        if (hoy > vencimiento) {
+            alert('⚠️ Tu período de prueba de Notificaciones ha vencido.\nPor favor, contactá a soporte para renovar y seguir recibiendo alertas.');
+            localStorage.removeItem('cv_push_activado');
+            localStorage.removeItem('cv_premium_fin');
+            // Opcional: ocultar el botón de avisos o mostrar uno de "Renovar"
         }
+    }
+})();
+    
+    // =========================================================================
+    // IDENTIDAD UNIFICADA: Ruta lee la sesión de Supabase compartida con Círculo
+    // =========================================================================
+    function leerIdSesionSupabase() {
+        try {
+            // La sesión de Supabase se guarda en localStorage con clave sb-{ref}-auth-token
+            const ref = SUPABASE_URL.split('//')[1].split('.')[0];
+            const clave = 'sb-' + ref + '-auth-token';
+            const raw = localStorage.getItem(clave);
+            if (!raw) return null;
+            const obj = JSON.parse(raw);
+            // Puede venir en currentSession.user.id o directo user.id
+            const id = obj?.currentSession?.user?.id || obj?.user?.id || null;
+            return esUuid(id) ? id : null;
+        } catch (e) { return null; }
+    }
 
-        function leerDatos(clave) {
+    // 1) Primero intentamos el ID REAL de la sesión compartida (el de Círculo)
+    let USER_ID = leerIdSesionSupabase();
+
+    // 2) Si no hay sesión (el adulto no se logueó en Círculo), usamos el temporal
+    if (!USER_ID) {
+        let temporal = localStorage.getItem('rs_uid');
+        if (!esUuid(temporal)) { temporal = nuevoUuid(); localStorage.setItem('rs_uid', temporal); }
+        USER_ID = temporal;
+    } else {
+        // Si hay sesión real, limpiamos el ID viejo para que no vuelva a aparecer
+        localStorage.removeItem('rs_uid');
+    }
+    
+    let ES_USUARIO = localStorage.getItem('rs_es_usuario') === 'true';
+    let sosActual = null; 
+    let mostrandoUbicacionUsuario = false;
+        let polylineRecorrido = null; // La línea azul del camino
+    let marcadoresRecorrido = []; // Los marcadores de inicio/fin
+        
+// =========================================================================
+    // FUNCIÓN PARA REGISTRAR ACTIVIDAD EN SUPABASE
+    // =========================================================================
+    async function registrarActividad(accion) {
+        try {
+            await sb.from('actividad_ruta').insert({
+                user_id: USER_ID,
+                accion: accion
+            });
+        } catch (e) {
+            console.error('Error registrando actividad:', e);
+        }
+    }
+        // =========================================================================
+    // GEOCODING INVERSO (Convertir coordenadas en dirección)
+    // =========================================================================
+    async function obtenerDireccion(lat, lon) {
+        try {
+            // Intentamos con Nominatim
+            const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1&accept-language=es`;
+            const response = await fetch(url);
+            
+            if (!response.ok) {
+                console.warn('Nominatim respondió con error:', response.status);
+                return `📍 Coordenadas: ${lat.toFixed(4)}, ${lon.toFixed(4)} (Dirección no disponible)`;
+            }
+            
+            const data = await response.json();
+            console.log('Datos de geocoding:', data); // Esto te ayuda a ver qué devuelve
+            
+            if (data && data.display_name) {
+                const partes = data.display_name.split(',');
+                const calle = partes[0].trim();
+                const barrio = partes[1] ? partes[1].trim() : '';
+                return `${calle}${barrio ? ', ' + barrio : ''}`;
+            }
+            
+            return `📍 Coordenadas: ${lat.toFixed(4)}, ${lon.toFixed(4)} (Sin dirección exacta)`;
+            
+        } catch (e) {
+            console.error('Error en geocoding:', e);
+            return `📍 Coordenadas: ${lat.toFixed(4)}, ${lon.toFixed(4)} (Error de conexión)`;
+        }
+    }
+        // =========================================================================
+    // FÓRMULA DE HAVERSINE (Calcula distancia en metros entre 2 puntos GPS)
+    // =========================================================================
+    function calcularDistancia(lat1, lon1, lat2, lon2) {
+        const R = 6371000; // Radio de la Tierra en metros
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c; // Distancia en metros
+    }
+        
+// =========================================================================
+    // VERIFICAR SI EL USUARIO SALIÓ/ENTRÓ DE UNA ZONA SEGURA (CON ALERTAS INTELIGENTES + PUSH)
+    // =========================================================================
+    async function verificarZonasSeguras(lat, lon) {
+        try {
+            // 1. Buscar todas las zonas del usuario
+            const { data: zonas, error } = await sb
+                .from('zonas_seguras')
+                .select('id, nombre, lat, lon, radio_metros')
+                .eq('user_id', USER_ID);
+
+            if (error || !zonas || zonas.length === 0) return;
+
+            // 2. Verificar cada zona
+            for (const zona of zonas) {
+                const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
+                const estaDentro = distancia <= zona.radio_metros;
+                
+                // Clave única para evitar spamear
+                const claveEstado = `zona_${zona.id}_estado`;
+                const estadoAnterior = localStorage.getItem(claveEstado);
+                const estadoActual = estaDentro ? 'dentro' : 'fuera';
+
+                // 3. Si cambió el estado, registrar la actividad
+                if (estadoAnterior !== estadoActual) {
+                    let accion = '';
+                    const horaActual = new Date().getHours();
+                    let esAlertaCritica = false;
+                    
+                    if (estaDentro) {
+                        accion = `Entró a ${zona.nombre}`;
+                    } else {
+                        // SALIDA: verificar si es nocturna (22:00 - 06:00)
+                        if (horaActual >= 22 || horaActual < 6) {
+                            accion = `🚨 SALIDA NOCTURNA de ${zona.nombre}`;
+                            esAlertaCritica = true;
+                            console.warn('⚠️ Alerta nocturna detectada:', horaActual);
+                        } else {
+                            accion = `Salió de ${zona.nombre}`;
+                        }
+                    }
+                    
+                    // Registrar en el historial
+                    await registrarActividad(accion);
+                    localStorage.setItem(claveEstado, estadoActual);
+                    
+                    // 4. Si es alerta crítica, enviar Push Notification al Cuidador
+                    if (esAlertaCritica) {
+                        try {
+                            await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ 
+                                    from: USER_ID, 
+                                    lat: lat, 
+                                    lon: lon,
+                                    tipo: 'alerta_nocturna',
+                                    mensaje: accion
+                                })
+                            });
+                            console.log('✅ Push de alerta nocturna enviado');
+                        } catch (e) {
+                            console.error('❌ Error enviando push nocturno:', e);
+                        }
+                    }
+                    
+                    console.log(`🏡 ${accion} (distancia: ${Math.round(distancia)}m, hora: ${horaActual})`);
+                }
+            }
+        } catch (e) {
+            console.error('Error verificando zonas:', e);
+        }
+    }
+        // =========================================================================
+    // DETECTAR INACTIVIDAD PROLONGADA DURANTE EL DÍA (08:00 - 20:00) CON PUSH
+    // =========================================================================
+    async function detectarInactividadDiurna() {
+        try {
+            const horaActual = new Date().getHours();
+            
+            // Solo verificar entre 08:00 y 20:00 (horario diurno)
+            if (horaActual < 8 || horaActual >= 20) {
+                return; // No verificar de noche (está durmiendo)
+            }
+
+            // Clave para evitar spamear: solo una alerta cada 4 horas
+            const claveUltimaAlerta = 'ultima_alerta_inactividad';
+            const ultimaAlerta = localStorage.getItem(claveUltimaAlerta);
+            
+            if (ultimaAlerta) {
+                const horasDesdeUltimaAlerta = (Date.now() - parseInt(ultimaAlerta)) / 3600000;
+                if (horasDesdeUltimaAlerta < 4) {
+                    return; // Ya alertamos hace menos de 4 horas
+                }
+            }
+
+            // Buscar la última actividad del usuario
+            const { data: ultimaActividad, error } = await sb
+                .from('actividad_ruta')
+                .select('creado_en')
+                .eq('user_id', USER_ID)
+                .order('creado_en', { ascending: false })
+                .limit(1);
+
+            if (error || !ultimaActividad || ultimaActividad.length === 0) return;
+
+            const fechaUltimaActividad = new Date(ultimaActividad[0].creado_en);
+            const horasSinActividad = (Date.now() - fechaUltimaActividad.getTime()) / 3600000;
+
+            // Si pasaron más de 4 horas sin actividad durante el día
+            if (horasSinActividad >= 4) {
+                const mensaje = '⚠️ INACTIVIDAD DIURNA DETECTADA';
+                await registrarActividad(mensaje);
+                localStorage.setItem(claveUltimaAlerta, Date.now().toString());
+                
+                // Enviar Push Notification al Cuidador
+                try {
+                    await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            from: USER_ID, 
+                            lat: null, 
+                            lon: null,
+                            tipo: 'alerta_inactividad',
+                            mensaje: mensaje
+                        })
+                    });
+                    console.log('✅ Push de inactividad enviado');
+                } catch (e) {
+                    console.error('❌ Error enviando push de inactividad:', e);
+                }
+                
+                console.warn('⚠️ Inactividad diurna detectada:', horasSinActividad, 'horas');
+            }
+
+        } catch (e) {
+            console.error('Error detectando inactividad:', e);
+        }
+    }
+        // =========================================================================
+    // RESUMEN DIARIO AUTOMÁTICO (Se dispara a las 20:00 hs)
+    // =========================================================================
+    async function verificarYEnviarResumen20hs() {
+        try {
+            const ahora = new Date();
+            const horaActual = ahora.getHours();
+            const fechaHoy = ahora.toISOString().split('T')[0]; // Ej: "2023-10-27"
+            const claveEnvio = `resumen_20hs_enviado_${fechaHoy}`;
+
+            // 1. Verificar si ya se envió hoy (para no spamear)
+            if (localStorage.getItem(claveEnvio) === 'true') {
+                return; 
+            }
+
+            // 2. Verificar si es la hora (20:00 o más tarde)
+            if (horaActual >= 22) {
+                console.log("🌟 Hora del resumen diario. Generando...");
+                
+                // Consultamos movimientos de hoy
+                const { data: movimientos } = await sb.from('actividad_ruta')
+                    .select('accion')
+                    .eq('user_id', USER_ID)
+                    .gte('creado_en', fechaHoy + 'T00:00:00')
+                    .order('creado_en', { ascending: false })
+                    .limit(3);
+
+                // Consultamos, si existe, el registro compatible de medicación
+                let tomasHechas = 0;
+                let totalTomas = 0;
+                try {
+                    const { data: tomas } = await sb.from('tomas_circulo')
+                        .select('tomo')
+                        .eq('user_id', USER_ID)
+                        .gte('creado_en', fechaHoy + 'T00:00:00');
+                    
+                    if (tomas) {
+                        totalTomas = tomas.length;
+                        tomasHechas = tomas.filter(t => t.tomo === true).length;
+                    }
+                } catch (e) {
+                    console.log("No se pudo leer tomas_circulo, continuando sin ella");
+                }
+
+                // Armamos el mensaje inteligente
+                let estadoMeds = "su medicación";
+                if (totalTomas > 0) {
+                    estadoMeds = (tomasHechas === totalTomas) ? "toda la medicación ✅" : "parte de la medicación ⚠️";
+                }
+                
+                let ultimoMovimiento = "en casa";
+                if (movimientos && movimientos.length > 0) {
+                    if (movimientos[0].accion.includes('Salió')) ultimoMovimiento = "fuera de casa";
+                    if (movimientos[0].accion.includes('Entró')) ultimoMovimiento = "de regreso en casa";
+                }
+
+                // Formato Híbrido: Cálido pero con datos concretos
+const mensajePush = 
+  `Hola! 👋 Te cuento cómo estuvo tu familiar hoy:\n\n` +
+  `📍 Ubicación: ${ultimoMovimiento}\n` +
+  `💊 Medicación: ${estadoMeds}\n` +
+  (totalTomas > 0 ? `   (Tomadas: ${tomasHechas}/${totalTomas})\n` : '') +
+  `\n¡Todo en orden! Que descanses. 💙`;
+
+                // 3. Enviar Push al Cuidador
+                await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        from: USER_ID, 
+                        lat: null, 
+                        lon: null,
+                        tipo: 'resumen_diario',
+                        mensaje: mensajePush
+                    })
+                });
+
+                // 4. Marcar como enviado hoy
+                localStorage.setItem(claveEnvio, 'true');
+                console.log("✅ Resumen diario enviado al cuidador");
+            }
+        } catch (e) {
+            console.error('Error en resumen automático:', e);
+        }
+    }
+    // =========================================================================
+    // 2. REFERENCIAS AL DOM
+    // =========================================================================
+    const botonSOS = document.getElementById('botonSOS');
+    const progresoSOS = document.querySelector('.progreso-sos');
+    const botonVoz = document.getElementById('botonVoz');
+    const cajaMensaje = document.getElementById('cajaMensaje');
+    const btnCompartir = document.getElementById('btnCompartir');
+    const btnLlegueBien = document.getElementById('btnLlegueBien');
+    const botonAjustes = document.getElementById('botonAjustes');
+    const panelAjustes = document.getElementById('panelAjustes');
+    const cerrarAjustes = document.getElementById('cerrarAjustes');
+    const btnRuta = document.getElementById('btnRuta');
+    const btnSalud = document.getElementById('btnSalud');
+    const btnPolicia = document.getElementById('btnPolicia');
+    const btnHospital = document.getElementById('btnHospital');
+    const btnBanco = document.getElementById('btnBanco');
+    const btnSuper = document.getElementById('btnSuper');
+    const btnPlaza = document.getElementById('btnPlaza');
+    const btnLugares = document.getElementById('btnLugares');
+    const btnContactos = document.getElementById('btnContactos');
+    const btnLinterna = document.getElementById('btnLinterna');
+    const espacioConsejos = document.getElementById('espacioConsejos');
+    const inputDestino = document.getElementById('inputDestino');
+    const btnBuscarDestino = document.getElementById('btnBuscarDestino');
+    const panelDatos = document.getElementById('panelDatos');
+    const tituloDatos = document.getElementById('tituloDatos');
+    const cerrarDatos = document.getElementById('cerrarDatos');
+    const inputDatoNombre = document.getElementById('inputDatoNombre');
+    const inputDatoValor = document.getElementById('inputDatoValor');
+    const guardarDato = document.getElementById('guardarDato');
+    const listaDatos = document.getElementById('listaDatos');
+    const btnVerUbicacionUsuario = document.getElementById('btnVerUbicacionUsuario');
+
+    let miUbicacion = null, reconocimiento = null;
+    let temporizadorSOS = null, sosActivo = false;
+    let mapaLeaflet = null, marcadorUsuario = null;
+    let watchId = null; 
+    let linternaActiva = false, linternaStream = null;
+    const CLAVE_LUGARES = 'rutaSegura_lugares_v1';
+    const CLAVE_CONTACTOS = 'rutaSegura_contactos_v1';
+    let tipoDatoActual = 'lugares';
+
+    // =========================================================================
+    // 3. INICIALIZACIÓN DEL MAPA Y UBICACIÓN EN VIVO
+    // =========================================================================
+    function inicializarMapa() {
+        mapaLeaflet = L.map('mapa').setView([-37.3429, -57.0342], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OpenStreetMap' }).addTo(mapaLeaflet);
+    }
+
+    function iniciarUbicacion() {
+        if (!navigator.geolocation) { cajaMensaje.textContent = "Navegador no compatible"; return; }
+        cajaMensaje.textContent = "📡 Activando ubicación en vivo...";
+        
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+        watchId = navigator.geolocation.watchPosition(pos => {
+            miUbicacion = pos.coords;
+            
+            // Si estamos viendo la ubicación del Usuario, NO sobrescribir el mapa
+            if (mostrandoUbicacionUsuario) {
+                return; // Salimos sin tocar el mapa
+            }
+            
+            mapaLeaflet.setView([pos.coords.latitude, pos.coords.longitude], 16);
+            if (marcadorUsuario) mapaLeaflet.removeLayer(marcadorUsuario);
+            marcadorUsuario = L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(mapaLeaflet).bindPopup("📍 Estás aquí").openPopup();
+            cajaMensaje.textContent = "✅ Ubicación en vivo activa";
+        }, () => {
+            cajaMensaje.textContent = "⚠️ Activa la ubicación en tu teléfono";
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    }
+
+    // =========================================================================
+    // 4. LÓGICA DE EMERGENCIA (SOS) Y ALERTAS
+    // =========================================================================
+    function iniciarSOS() { sosActivo = true; progresoSOS.style.width = '100%'; temporizadorSOS = setTimeout(() => { if(sosActivo) activarSOS(); }, 1500); }
+    function cancelarSOS() { sosActivo = false; progresoSOS.style.width = '0%'; if(temporizadorSOS) clearTimeout(temporizadorSOS); }
+    
+    botonSOS.addEventListener('mousedown', iniciarSOS);
+    botonSOS.addEventListener('touchstart', e => { e.preventDefault(); iniciarSOS(); }, {passive:false});
+    botonSOS.addEventListener('mouseup', cancelarSOS);
+    botonSOS.addEventListener('touchend', cancelarSOS);
+    botonSOS.addEventListener('mouseleave', cancelarSOS);
+
+    async function activarSOS() {
+        registrarActividad('sos_activado');
+        cajaMensaje.textContent = "🚨 SOS ACTIVADO - Avisando a tu contacto...";
+        let lat = null, lon = null;
+        if (miUbicacion) { lat = miUbicacion.latitude; lon = miUbicacion.longitude; }
+        const mapaLink = (lat !== null) ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)';
+
+        try { await sb.from('sos_ruta').insert({ user_id: USER_ID, lat: lat, lon: lon, estado: 'activado' }); } 
+        catch (e) { console.error('Error subiendo SOS:', e); }
+        
+        try {
+            await fetch('https://formsubmit.co/ajax/puertocolibri@gmail.com', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ _subject: '🚨 SOS Ruta Segura - ' + new Date().toLocaleString(), mensaje: 'Se activó el botón de emergencia.', ubicacion: mapaLink })
+            });
+        } catch (e) { console.error('Error enviando email:', e); }
+        
+        try {
+            await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ from: USER_ID, lat: lat, lon: lon })
+            });
+        } catch (e) { console.error('Error enviando push:', e); }
+        
+        cajaMensaje.textContent = "✅ SOS enviado. Avisamos a tu contacto con tu ubicación.";
+    }
+
+    function mostrarCartelSOS(mapa) {
+        let d = document.getElementById('cartelSOS');
+        if (!d) {
+            d = document.createElement('div'); d.id = 'cartelSOS';
+            d.style.cssText = 'position:fixed;inset:0;background:rgba(200,0,0,0.96);color:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;';
+            document.body.appendChild(d);
+        }
+        const botonMapaInterno = mapa ? `<button onclick="silenciarYMostrarMapaInterno()" style="display:block;width:90%;max-width:400px;background:#fff;color:#c00;font-size:20px;font-weight:bold;padding:16px 24px;border-radius:12px;margin:14px 0;border:none;cursor:pointer;box-shadow:0 4px 6px rgba(0,0,0,0.3);">📍 Ver ubicación en el mapa (y silenciar)</button>` : '';
+        d.innerHTML = '<div class="sirena" style="font-size:64px">🚨</div><div style="font-size:26px;font-weight:bold;margin:12px 0">¡EMERGENCIA ACTIVADA!</div>' + botonMapaInterno + '<button onclick="cerrarAlertaCompleta()" style="background:#333;color:#fff;border:none;font-size:18px;padding:12px 22px;border-radius:10px;cursor:pointer;margin-top:10px;">✖ Cerrar alerta</button>';
+        d.style.display = 'flex';
+    }
+
+    function silenciarYMostrarMapaInterno() {
+        detenerAlarma();
+        const cartel = document.getElementById('cartelSOS');
+        if (cartel) cartel.style.display = 'none';
+        
+        if (sosActual && sosActual.lat != null && sosActual.lon != null) {
+            mapaLeaflet.setView([sosActual.lat, sosActual.lon], 16);
+            if (marcadorUsuario) mapaLeaflet.removeLayer(marcadorUsuario);
+            marcadorUsuario = L.marker([sosActual.lat, sosActual.lon]).addTo(mapaLeaflet).bindPopup("📍 Ubicación del Usuario").openPopup();
+            cajaMensaje.textContent = "📍 Ubicación del Usuario mostrada. Sirena apagada.";
+        } else {
+            iniciarUbicacion();
+            cajaMensaje.textContent = "📍 Ubicación mostrada. Sirena apagada.";
+        }
+    }
+
+    function cerrarAlertaCompleta() {
+        detenerAlarma();
+        const cartel = document.getElementById('cartelSOS');
+        if (cartel) cartel.style.display = 'none';
+        cajaMensaje.textContent = "✅ Alerta cerrada. Todo listo.";
+    }
+
+    // =========================================================================
+    // 5. SISTEMA DE RADAR (POLLING) Y AUDIO
+    // =========================================================================
+    let audioCtx = null;
+    function desbloquearAudio() { try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
+    ['touchstart', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, desbloquearAudio, { passive: true }));
+
+    let sirenaLoop = null;
+    function unCicloSirena() {
+        if (!audioCtx) return;
+        let t = audioCtx.currentTime;
+        for (let i = 0; i < 4; i++) {
+            const freq = (i % 2 === 0) ? 1046 : 784;
+            [0, 4].forEach(det => {
+                const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+                osc.type = 'square'; osc.frequency.value = freq + det;
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.0, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+                osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.3);
+            });
+            t += 0.3;
+        }
+    }
+
+    function sonarAlarma() {
+        try {
+            desbloquearAudio(); if (!audioCtx) return; unCicloSirena(); clearInterval(sirenaLoop);
+            sirenaLoop = setInterval(() => { const c = document.getElementById('cartelSOS'); if (c && c.style.display !== 'none') unCicloSirena(); else clearInterval(sirenaLoop); }, 1500);
+        } catch (e) { console.error('audio:', e); }
+    }
+
+    function detenerAlarma() { clearInterval(sirenaLoop); clearInterval(window.__vibLoop); try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} }
+    function vibrarAlarma() {
+        try {
+            if (!navigator.vibrate) return; navigator.vibrate([700, 250, 700, 250, 700]); clearInterval(window.__vibLoop);
+            window.__vibLoop = setInterval(() => { const c = document.getElementById('cartelSOS'); if (c && c.style.display !== 'none') navigator.vibrate([700, 250, 700]); else clearInterval(window.__vibLoop); }, 3000);
+        } catch (e) {}
+    }
+
+    let ultimoSosVisto = null;
+    let radarIniciado = false;
+
+    function iniciarAlertaEnVivo() {
+        sb.from('sos_ruta').select('id').order('id', { ascending: false }).limit(1).then(r => { 
+            if (!r.error && r.data && r.data[0]) ultimoSosVisto = r.data[0].id;
+            radarIniciado = true; 
+            cajaMensaje.textContent = '🆔 Mi ID: ' + USER_ID.substring(0, 8) + '... | Vigilo desde #' + (ultimoSosVisto || 0);
+        });
+        
+        setInterval(async () => {
+            if (!radarIniciado) return;
+            const r = await sb.from('sos_ruta').select('id, user_id, lat, lon').order('id', { ascending: false }).limit(1);
+            if (r.error || !r.data || !r.data[0]) return;
+            
+            const top = r.data[0];
+            if (top.id <= ultimoSosVisto) return;
+            ultimoSosVisto = top.id;
+            
+            if (top.user_id === USER_ID) return; 
+            
+            if (ES_USUARIO) {
+                cajaMensaje.textContent = '💙 Tu Cuidador está pendiente de vos.';
+                mostrarAvisoSuave(top);
+            } else {
+                cajaMensaje.textContent = '🚨 ¡SOS del Usuario! Activando alarma...';
+                notificacionLocalRespaldo(top);
+                alertarEmergencia(top);
+            }
+        }, 6000);
+    }
+
+    function mostrarAvisoSuave(sos) {
+        let d = document.getElementById('cartelAvisoSuave');
+        if (!d) {
+            d = document.createElement('div'); d.id = 'cartelAvisoSuave';
+            d.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,0.97);color:#1f2937;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;';
+            document.body.appendChild(d);
+        }
+        d.innerHTML = '<div style="font-size:64px">💙</div><div style="font-size:24px;font-weight:bold;margin:12px 0;color:#1976d2">Tu Cuidador está pendiente de vos</div><div style="font-size:18px;margin:10px 0;color:#4b5563">Recibió tu señal y está al tanto.</div><button onclick="document.getElementById(\'cartelAvisoSuave\').style.display=\'none\'" style="background:#1976d2;color:#fff;border:none;font-size:18px;padding:14px 28px;border-radius:10px;cursor:pointer;margin-top:20px;">Entendido, gracias</button>';
+        d.style.display = 'flex';
+        if (navigator.vibrate) navigator.vibrate(200);
+    }
+
+    function alertarEmergencia(sos) {
+        sosActual = sos; 
+        const mapa = (sos.lat != null && sos.lon != null) ? ('https://maps.google.com/?q=' + sos.lat + ',' + sos.lon) : '';
+        vibrarAlarma(); sonarAlarma();
+        cajaMensaje.textContent = '🚨 ¡EMERGENCIA! Tu contacto activó el SOS.';
+        mostrarCartelSOS(mapa);
+    }
+
+    // Notificación push INSISTENTE (vibración + no se cierra sola)
+    function notificacionLocalRespaldo(sos) {
+        if ('Notification' in window && Notification.permission === 'granted') {
             try {
-                const datos = JSON.parse(localStorage.getItem(clave) || '[]');
-                return Array.isArray(datos) ? datos : [];
-            } catch (error) {
-                return [];
+                const notif = new Notification('🚨 ¡EMERGENCIA! SOS ACTIVADO', {
+                    body: 'El Usuario necesita ayuda. ¡Tocá esta alerta AHORA!',
+                    icon: './icon-192.png',
+                    badge: './icon-192.png',
+                    tag: 'sos-emergencia',
+                    requireInteraction: true, // No se cierra sola
+                    vibrate: [1000, 500, 1000, 500, 1000], // Patrón SOS: vibra fuerte
+                    data: { tipo: 'sos-push', lat: sos.lat, lon: sos.lon }
+                });
+                
+                notif.onclick = function() { 
+                    window.focus(); 
+                    alertarEmergencia(sos); 
+                    notif.close(); 
+                };
+                return;
+            } catch(e) { console.error('Notificación local no disponible:', e); }
+        }
+        
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ tipo: 'sos-push', lat: sos.lat, lon: sos.lon });
+        }
+    }
+
+    // =========================================================================
+    // 6. FUNCIONES DE UTILIDAD (VOZ, LINTERNA, DATOS, CONSEJOS)
+    // =========================================================================
+    function claveDatosActual() { return tipoDatoActual === 'lugares' ? CLAVE_LUGARES : CLAVE_CONTACTOS; }
+    function leerDatos(clave) { try { const datos = JSON.parse(localStorage.getItem(clave) || '[]'); return Array.isArray(datos) ? datos : []; } catch (error) { return []; } }
+    function guardarDatos(clave, datos) { try { localStorage.setItem(clave, JSON.stringify(datos)); return true; } catch (error) { alert('No se pudieron guardar los datos.'); return false; } }
+    function escaparHtml(valor) { return String(valor).replace(/[&<>"']/g, caracter => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[caracter])); }
+
+    function abrirPanelDatos(tipo) {
+        tipoDatoActual = tipo;
+        const esLugar = tipo === 'lugares';
+        tituloDatos.textContent = esLugar ? 'Mis Lugares guardados' : 'Contactos de confianza';
+        inputDatoNombre.placeholder = esLugar ? 'Nombre del lugar' : 'Nombre del contacto';
+        inputDatoValor.placeholder = esLugar ? 'Dirección o referencia' : 'Teléfono (ej.: 911)';
+        inputDatoValor.type = esLugar ? 'text' : 'tel';
+        inputDatoValor.inputMode = esLugar ? 'text' : 'tel';
+        guardarDato.textContent = esLugar ? 'Guardar lugar' : 'Guardar contacto';
+        panelDatos.classList.add('visible');
+        panelDatos.setAttribute('aria-hidden', 'false');
+        renderizarDatos();
+        setTimeout(() => inputDatoNombre.focus(), 0);
+    }
+
+    function cerrarPanelDatos() {
+        panelDatos.classList.remove('visible');
+        panelDatos.setAttribute('aria-hidden', 'true');
+        inputDatoNombre.value = ''; inputDatoValor.value = '';
+    }
+
+    function renderizarDatos() {
+        const datos = leerDatos(claveDatosActual());
+        const esLugar = tipoDatoActual === 'lugares';
+        if (!datos.length) {
+            listaDatos.innerHTML = esLugar ? '<div class="dato-vacio">Todavía no guardaste ningún lugar.</div>' : '<div class="dato-vacio">Todavía no guardaste ningún contacto.</div>';
+            return;
+        }
+        listaDatos.innerHTML = datos.map((dato, indice) => `
+            <div class="dato-item">
+                <strong>${escaparHtml(dato.nombre)}</strong>
+                <small>${escaparHtml(dato.valor)}</small>
+                <div class="dato-acciones">
+                    <button type="button" class="btn-principal-dato" data-accion="usar" data-indice="${indice}">${esLugar ? 'Abrir ruta' : 'Llamar'}</button>
+                    <button type="button" class="btn-eliminar-dato" data-accion="eliminar" data-indice="${indice}">Eliminar</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function guardarDatoActual() {
+        const nombre = inputDatoNombre.value.trim();
+        const valor = inputDatoValor.value.trim();
+        if (!nombre || !valor) { alert(tipoDatoActual === 'lugares' ? 'Completá el nombre y la dirección.' : 'Completá el nombre y el teléfono.'); return; }
+        const datos = leerDatos(claveDatosActual());
+        datos.push({ nombre, valor });
+        if (guardarDatos(claveDatosActual(), datos)) {
+            inputDatoNombre.value = ''; inputDatoValor.value = '';
+            renderizarDatos();
+            cajaMensaje.textContent = tipoDatoActual === 'lugares' ? 'Lugar guardado.' : 'Contacto guardado.';
+            inputDatoNombre.focus();
+        }
+    }
+
+    function usarDato(indice) {
+        const datos = leerDatos(claveDatosActual());
+        const dato = datos[indice];
+        if (!dato) return;
+        if (tipoDatoActual === 'lugares') {
+            window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dato.valor) + '&travelmode=walking', '_blank');
+            cajaMensaje.textContent = 'Abriendo ruta a ' + dato.nombre + '...';
+        } else {
+            const telefono = dato.valor.replace(/[^\d+]/g, '');
+            if (!telefono) { alert('El teléfono guardado no es válido.'); return; }
+            window.location.href = 'tel:' + telefono;
+        }
+    }
+
+    listaDatos.addEventListener('click', evento => {
+        const boton = evento.target.closest('button[data-accion]');
+        if (!boton) return;
+        const indice = Number(boton.dataset.indice);
+        if (boton.dataset.accion === 'usar') { usarDato(indice); return; }
+        const datos = leerDatos(claveDatosActual());
+        const dato = datos[indice];
+        if (dato && confirm('¿Eliminar "' + dato.nombre + '"?')) {
+            datos.splice(indice, 1);
+            guardarDatos(claveDatosActual(), datos);
+            renderizarDatos();
+        }
+    });
+
+    function iniciarVoz() {
+        window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!window.SpeechRecognition) { cajaMensaje.textContent = "Usa Chrome/Android para voz"; return; }
+        if (reconocimiento) { reconocimiento.stop(); botonVoz.classList.remove('escuchando'); return; }
+        reconocimiento = new window.SpeechRecognition();
+        reconocimiento.lang = 'es-ES'; reconocimiento.continuous = false; reconocimiento.interimResults = false;
+        reconocimiento.onstart = () => { botonVoz.classList.add('escuchando'); cajaMensaje.textContent = "Te escucho... decí tu comando"; };
+        reconocimiento.onresult = e => {
+            cajaMensaje.innerHTML = '✅ Dijiste: <strong>"' + e.results[0][0].transcript.toLowerCase() + '"</strong>';
+            procesarComando(e.results[0][0].transcript.toLowerCase());
+            botonVoz.classList.remove('escuchando'); reconocimiento = null;
+        };
+        reconocimiento.onerror = () => { botonVoz.classList.remove('escuchando'); cajaMensaje.textContent = "No te escuché bien. Intentá de nuevo."; reconocimiento = null; };
+        reconocimiento.onend = () => { botonVoz.classList.remove('escuchando'); reconocimiento = null; };
+        reconocimiento.start();
+        setTimeout(() => { if (reconocimiento) { reconocimiento.stop(); botonVoz.classList.remove('escuchando'); cajaMensaje.textContent = "Se acabó el tiempo. Tocá el micrófono de nuevo."; reconocimiento = null; } }, 8000);
+    }
+
+    function procesarComando(texto) {
+        const lugares = { 'hospital': 'hospital cerca de mi', 'farmacia': 'farmacia cerca de mi', 'policia': 'comisaria cerca de mi', 'banco': 'banco cerca de mi', 'supermercado': 'supermercado cerca de mi', 'plaza': 'plaza cerca de mi', 'iglesia': 'iglesia cerca de mi', 'salud': 'centro de salud cerca de mi' };
+        let encontroLugar = false;
+        for (const [clave, busqueda] of Object.entries(lugares)) {
+            if (texto.includes(clave)) {
+                window.open('https://www.google.com/maps/search/' + encodeURIComponent(busqueda), '_blank');
+                encontroLugar = true; cajaMensaje.innerHTML = '🔍 Buscando <strong>' + busqueda + '</strong> en el mapa...'; break;
+            }
+        }
+        if (!encontroLugar) {
+            if (texto.includes("camino") || texto.includes("llegar") || texto.includes("ruta") || texto.includes("ir a")) {
+                panelAjustes.style.display = 'block'; inputDestino.style.display = 'block'; btnBuscarDestino.style.display = 'block'; inputDestino.focus();
+                cajaMensaje.innerHTML += '<br>Escribí o decí tu destino específico';
+            } else if (texto.includes("compartir")) { compartirUbicacion(); }
+            else if (texto.includes("emergencia") || texto.includes("ayuda") || texto.includes("sos")) { activarSOS(); }
+            else if (texto.includes("llegue") || texto.includes("casa")) { llegueBien(); }
+            else if (texto.includes("llamar")) { if(confirm("Querés hacer una llamada?")) window.location.href = "tel:"; }
+            else { window.open('https://www.google.com/maps/search/' + encodeURIComponent(texto), '_blank'); cajaMensaje.innerHTML = '🔍 Buscando "<strong>' + texto + '</strong>" en el mapa...'; }
+        }
+    }
+
+    function compartirUbicacion() {
+        if (!miUbicacion) { cajaMensaje.textContent = "No tengo ubicación aún"; return; }
+        window.open('https://wa.me/?text=' + encodeURIComponent('Mi ubicación: https://maps.google.com/?q=' + miUbicacion.latitude + ',' + miUbicacion.longitude), '_blank');
+        cajaMensaje.textContent = "Abriendo WhatsApp...";
+    }
+
+    function llegueBien() {
+        if (!miUbicacion) { cajaMensaje.textContent = "No tengo ubicación aún"; return; }
+        window.open('https://wa.me/?text=' + encodeURIComponent('Hola! Llegué bien a casa. Mi ubicación: https://maps.google.com/?q=' + miUbicacion.latitude + ',' + miUbicacion.longitude), '_blank');
+        cajaMensaje.textContent = "Abriendo WhatsApp...";
+    }
+
+    async function toggleLinterna() {
+        try {
+            if (!linternaActiva) {
+                linternaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                const track = linternaStream.getVideoTracks()[0];
+                if (track.getCapabilities().torch) {
+                    await track.applyConstraints({ advanced: [{ torch: true }] });
+                    linternaActiva = true; cajaMensaje.textContent = "Linterna encendida"; btnLinterna.textContent = "Apagar linterna";
+                } else { alert("Tu dispositivo no soporta linterna"); linternaStream.getTracks().forEach(t => t.stop()); linternaStream = null; }
+            } else {
+                linternaStream.getTracks().forEach(t => t.stop()); linternaStream = null; linternaActiva = false;
+                cajaMensaje.textContent = "Linterna apagada"; btnLinterna.textContent = "🔦 Linterna";
+            }
+        } catch (e) { alert("No se pudo activar la linterna. Verificá los permisos de cámara."); }
+    }
+
+    function subirUbicacionPeriodica() {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(async pos => {
+            miUbicacion = pos.coords;
+            try {
+                // 1. Subir la ubicación a Supabase
+                await sb.from('ubicaciones_ruta').insert({ 
+                    user_id: USER_ID, 
+                    lat: pos.coords.latitude, 
+                    lon: pos.coords.longitude, 
+                    precision: pos.coords.accuracy 
+                });
+                
+                // 2. Verificar Zonas Seguras (geofencing)
+                await verificarZonasSeguras(pos.coords.latitude, pos.coords.longitude);
+                
+                // 3. Detectar inactividad diurna
+                await detectarInactividadDiurna();
+
+                // 4. NUEVO: Verificar si es hora del Resumen de las 20hs
+                await verificarYEnviarResumen20hs();
+                
+            } catch (e) { 
+                console.error('Error insert ubicación:', e); 
+            }
+        }, (err) => { 
+            console.error('Geo error:', err); 
+        }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+
+    let mensajes = [
+        "Consejo: Mantené presionado el botón de emergencia por 2 segundos.",
+        "Tocá el micrófono y decí 'Compartir' para enviar tu ubicación.",
+        "Recordá cargar la batería de tu celular antes de salir a caminar.",
+        "Conocé nuestras otras apps educativas en: Cursos IA para Mayores.",
+        "Caminar 20 minutos al día mejora tu salud y tu ánimo. ¡Vos podés!",
+        "En el menú Ajustes tenés acceso directo a hospitales y farmacias.",
+        "El modo avión gasta menos batería. Usalo si necesitás ahorrar."
+    ];
+    let indiceMensaje = 0;
+    setInterval(() => {
+        indiceMensaje = (indiceMensaje + 1) % mensajes.length;
+        espacioConsejos.style.opacity = 0;
+        setTimeout(() => { espacioConsejos.textContent = mensajes[indiceMensaje]; espacioConsejos.style.opacity = 1; }, 300);
+    }, 17000);
+
+    // =========================================================================
+    // 7. EVENT LISTENERS DE BOTONES E INICIALIZACIÓN
+    // =========================================================================
+    btnSalud.addEventListener('click', () => window.open('https://www.google.com/maps/search/farmacia+o+centro+de+salud+cerca+de+mi', '_blank'));
+    btnPolicia.addEventListener('click', () => { if(confirm("Querés llamar ahora al número de emergencias?")) window.location.href = "tel:911"; });
+    btnHospital.addEventListener('click', () => window.open('https://www.google.com/maps/search/hospital+con+guardia+cerca+de+mi', '_blank'));
+    btnBanco.addEventListener('click', () => window.open('https://www.google.com/maps/search/banco+o+cajero+automatico+cerca+de+mi', '_blank'));
+    btnSuper.addEventListener('click', () => window.open('https://www.google.com/maps/search/supermercado+cerca+de+mi', '_blank'));
+    btnPlaza.addEventListener('click', () => window.open('https://www.google.com/maps/search/plaza+o+iglesia+cerca+de+mi', '_blank'));
+    btnLinterna.addEventListener('click', toggleLinterna);
+    btnLugares.addEventListener('click', () => abrirPanelDatos('lugares'));
+    btnContactos.addEventListener('click', () => abrirPanelDatos('contactos'));
+    cerrarDatos.addEventListener('click', cerrarPanelDatos);
+    guardarDato.addEventListener('click', guardarDatoActual);
+    inputDatoValor.addEventListener('keydown', evento => { if (evento.key === 'Enter') guardarDatoActual(); });
+    panelDatos.addEventListener('click', evento => { if (evento.target === panelDatos) cerrarPanelDatos(); });
+
+    botonAjustes.addEventListener('click', () => { panelAjustes.style.display = 'block'; inputDestino.style.display = 'none'; btnBuscarDestino.style.display = 'none'; });
+    cerrarAjustes.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); panelAjustes.style.display = 'none'; inputDestino.style.display = 'none'; btnBuscarDestino.style.display = 'none'; inputDestino.value = ''; });
+
+    btnRuta.addEventListener('click', () => {
+        inputDestino.style.display = 'block'; btnBuscarDestino.style.display = 'block'; inputDestino.focus();
+        inputDestino.placeholder = "Ej: Calle 36 y Avenida 7, Hospital, etc.";
+        cajaMensaje.textContent = "🗺️ Escribí tu destino y tocá 'Buscar ruta'";
+        inputDestino.onkeypress = function(e) { if(e.key === 'Enter') btnBuscarDestino.click(); };
+    });
+
+    btnBuscarDestino.addEventListener('click', () => {
+        const destino = inputDestino.value.trim();
+        if (destino) {
+            window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destino) + '&travelmode=walking', '_blank');
+            panelAjustes.style.display = 'none'; inputDestino.style.display = 'none'; btnBuscarDestino.style.display = 'none'; inputDestino.value = '';
+        } else { alert("Escribí un destino primero"); }
+    });
+
+    botonVoz.addEventListener('click', iniciarVoz);
+    btnCompartir.addEventListener('click', compartirUbicacion);
+    btnLlegueBien.addEventListener('click', llegueBien);
+
+    window.addEventListener('load', () => {
+        inicializarMapa(); 
+        iniciarUbicacion(); 
+        subirUbicacionPeriodica(); 
+        setInterval(subirUbicacionPeriodica, 300000); 
+        iniciarAlertaEnVivo();
+        // 👇 AGREGÁ ESTA LÍNEA AQUÍ 👇
+        // Registrar "app_abierta" solo una vez por día (para no spamear el historial)
+        const hoy = new Date().toISOString().split('T')[0]; // Ej: "2026-11-07"
+        const ultimaApertura = localStorage.getItem('rs_ultima_apertura_registro');
+        
+        if (ultimaApertura !== hoy) {
+            registrarActividad('app_abierta');
+            localStorage.setItem('rs_ultima_apertura_registro', hoy);
+        }
+    });
+
+    let deferredPrompt;
+    const btnInstalarManual = document.getElementById('btnInstalarManual');
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if(btnInstalarManual) btnInstalarManual.style.display = 'block'; });
+    if(btnInstalarManual) {
+        btnInstalarManual.addEventListener('click', async () => {
+            if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; btnInstalarManual.style.display = 'none'; } 
+            else { alert("La app ya está instalada o tu navegador no permite instalarla desde aquí."); }
+        });
+    }
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => { 
+            navigator.serviceWorker.register('./service-worker.js', { scope: './' })
+                .catch(err => console.error('Error SW:', err)); 
+        });
+    }
+
+    // =========================================================================
+    // 8. GESTIÓN DE ROLES (USUARIO / CUIDADOR) - CON UPSERT
+    // =========================================================================
+    (function() {
+        const chk = document.getElementById('chkEsUsuario');
+        const aviso = document.getElementById('avisoRol');
+        if (!chk || !aviso) return;
+
+        function actualizarUI(esUsuario, bloqueado) {
+            if (esUsuario) {
+                chk.style.display = 'none';
+                aviso.innerHTML = '🔒 <strong>Rol de Usuario</strong>' + (bloqueado ? '<br><small>(Configurado y bloqueado)</small>' : '');
+            } else {
+                chk.style.display = 'none';
+                aviso.innerHTML = '🔒 <strong>Rol de Cuidador</strong>' + (bloqueado ? '<br><small>(Vinculado a un Usuario)</small>' : '');
             }
         }
 
-        function guardarDatos(clave, datos) {
-            try {
-                localStorage.setItem(clave, JSON.stringify(datos));
+        if (ES_USUARIO) {
+            actualizarUI(true, true);
+        } else {
+            sb.from('push_subs').select('user_id, rol').eq('rol', 'usuario').limit(1).then(result => {
+                if (result.data && result.data.length > 0 && result.data[0].user_id !== USER_ID) {
+                    ES_USUARIO = false;
+                    localStorage.setItem('rs_es_usuario', 'false');
+                    actualizarUI(false, true);
+                } else {
+                    chk.checked = false;
+                    chk.style.display = 'inline-block'; 
+                    aviso.textContent = 'ℹ️ Tocá si este es el celular del Usuario';
+                }
+            }).catch(() => {
+                chk.checked = false;
+                chk.style.display = 'inline-block';
+                aviso.textContent = 'ℹ️ Tocá si este es el celular del Usuario';
+            });
+        }
+
+        chk.addEventListener('change', function() {
+            if (chk.checked) {
+                ES_USUARIO = true;
+                localStorage.setItem('rs_es_usuario', 'true');
+                sb.from('push_subs').upsert({ 
+                    user_id: USER_ID, 
+                    rol: 'usuario' 
+                }, { onConflict: 'user_id' }).catch(console.error);
+                actualizarUI(true, true);
+                cajaMensaje.textContent = '✅ Configurado como Usuario';
+            }
+        });
+    })();
+
+document.addEventListener('DOMContentLoaded', function() {
+        const btnReset = document.getElementById('btnResetRol');
+        if (btnReset) {
+            btnReset.addEventListener('click', async function() {
+                // Borra el rol
+                localStorage.removeItem('rs_es_usuario');
+                ES_USUARIO = false;
+                
+                // ¡EL TRUCO! También borra la vinculación para poder probar de nuevo
+                localStorage.removeItem('rs_usuario_vinculado');
+                
+                // Resetea en Supabase
+                await sb.from('push_subs').update({ rol: 'cuidador', usuario_vinculado_id: null }).eq('user_id', USER_ID);
+                
+                alert('✅ Rol y vinculación reseteados. Recargá la página para probar de nuevo.');
+                location.reload();
+            });
+        }
+    });
+
+    // =========================================================================
+    // 9. INTEGRACIÓN BLE (MOKO W6) - EN FREEZER
+    // =========================================================================
+    let mokoDevice = null, mokoCharacteristic = null, bleConectado = false;
+
+    async function conectarMokoW6() {
+        if (!navigator.bluetooth) {
+            document.getElementById('estadoBLE').innerHTML = "❌ Tu navegador no soporta Bluetooth.<br><small>Usá Chrome en Android.</small>";
+            document.getElementById('estadoBLE').style.color = "#dc2626";
+            return;
+        }
+        try {
+            document.getElementById('estadoBLE').innerHTML = "⏳ <b>¡Atención!</b><br>1. Mantené apretado el botón del tag por 5 seg.<br>2. Seleccioná 'BeaconX Pro' o 'Moko'.";
+            document.getElementById('estadoBLE').style.color = "#f59e0b";
+
+            mokoDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['e62a0001-1362-4f28-9327-f5b74e970801'] });
+            document.getElementById('estadoBLE').textContent = "📡 Conectando a: " + (mokoDevice.name || "Dispositivo") + "...";
+            
+            const server = await Promise.race([ mokoDevice.gatt.connect(), new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 10000)) ]);
+            const service = await server.getPrimaryService('e62a0001-1362-4f28-9327-f5b74e970801');
+            mokoCharacteristic = await service.getCharacteristic('e62a000d-1362-4f28-9327-f5b74e970801');
+            
+            await mokoCharacteristic.startNotifications();
+            mokoCharacteristic.addEventListener('characteristicvaluechanged', manejarCambioBotonMoko);
+            mokoDevice.addEventListener('gattserverdisconnected', onMokoDesconectado);
+
+            bleConectado = true;
+            document.getElementById('estadoBLE').innerHTML = "✅ <b>¡Conectado!</b><br>El botón físico del tag ahora dispara la alerta SOS.";
+            document.getElementById('estadoBLE').style.color = "#059669";
+        } catch (error) {
+            console.error('[BLE] Error:', error);
+            let mensaje = "❌ No se pudo conectar.";
+            if (error.name === 'NotFoundError') mensaje = "❌ No se seleccionó ningún dispositivo.";
+            else if (error.message.includes('Timeout')) mensaje = "⏳ Se agotó el tiempo. Reinicialo (apretá 5 seg) y probá de nuevo.";
+            else mensaje += " " + error.message;
+            document.getElementById('estadoBLE').innerHTML = mensaje;
+            document.getElementById('estadoBLE').style.color = "#dc2626";
+        }
+    }
+
+    function manejarCambioBotonMoko(event) {
+        try {
+            const valor = event.target.value.getUint8(0);
+            if (valor === 0x00) {
+                if (typeof activarSOS === 'function') activarSOS();
+            }
+        } catch (error) { console.error('[BLE] Error al leer valor:', error); }
+    }
+
+    function onMokoDesconectado() {
+        bleConectado = false;
+        document.getElementById('estadoBLE').innerHTML = "⚠️ <b>Desconectado.</b><br>Tocá el botón para volver a enlazar.";
+        document.getElementById('estadoBLE').style.color = "#f59e0b";
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnBLE = document.getElementById('btnConectarBLE');
+        if (btnBLE) btnBLE.addEventListener('click', conectarMokoW6);
+    });
+
+    // =========================================================================
+    // =========================================================================
+// 10. PUSH VAPID Y NOTIFICACIONES (14 DÍAS DE PRUEBA)
+// =========================================================================
+(function(){
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+  
+  document.addEventListener('DOMContentLoaded', function(){
+    var btn = document.getElementById('btnAvisos');
+    if (!btn) return;
+
+    btn.addEventListener('click', async function(){
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) { 
+            alert('❌ Este navegador no soporta push'); 
+            return; 
+        }
+        
+        var perm = await Notification.requestPermission();
+        if (perm !== 'granted') { 
+            alert('❌ Permiso: ' + perm); 
+            return; 
+        }
+        
+        var reg = await navigator.serviceWorker.ready;
+        
+        // ⭐ CLAVE: Verificar si ya hay suscripción activa
+        var vieja = await reg.pushManager.getSubscription();
+if (vieja) {
+    localStorage.setItem('rs_push_activado', 'true'); // 👈 AHORA SÍ cierra el modal obligatorio
+    alert('✅ Ya tenés notificaciones activadas. No hace falta hacer nada.');
+    return;
+}
+        
+        // Solo si no hay suscripción, obtener la clave pública
+        var r = await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-init');
+        var j = await r.json();
+        if (!j.publicKey) { 
+            alert('❌ No se pudo obtener la clave pública'); 
+            return; 
+        }
+        
+        // Crear nueva suscripción
+        var sub = await reg.pushManager.subscribe({ 
+            userVisibleOnly: true, 
+            applicationServerKey: urlBase64ToUint8Array(j.publicKey) 
+        });
+        
+        var json = sub.toJSON();
+        
+        // Calcular fecha de vencimiento (Hoy + 14 días)
+        let fechaFin = new Date();
+        fechaFin.setDate(fechaFin.getDate() + 14);
+        let fechaString = fechaFin.toISOString().split('T')[0];
+        
+        // Insertar en Supabase (sin borrar nada previo)
+        var ins = await sb.from('push_subs').insert({ 
+            endpoint: json.endpoint, 
+            p256dh: json.keys.p256dh, 
+            auth: json.keys.auth, 
+            user_id: USER_ID,
+            rol: ES_USUARIO ? 'usuario' : 'cuidador',
+            premium_fin: fechaString // ⭐ 14 días de prueba
+        });
+        
+        if (ins.error) throw ins.error;
+        
+        alert('✅ AVISOS ACTIVADOS correctamente\n🎁 Tenés 14 días de prueba Premium.');
+        localStorage.setItem('rs_push_activado', 'true');
+        
+        btn.style.display = 'none';
+        
+      } catch(e) { 
+        alert('❌ Error push: ' + e.message); 
+      }
+    });
+  });
+  
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(function(registration) {
+      registration.addEventListener('notificationclick', function(event) {
+        event.notification.close();
+        window.focus();
+        if (event.notification.data && event.notification.data.tipo === 'sos-push') {
+          alertarEmergencia({ lat: event.notification.data.lat, lon: event.notification.data.lon });
+        }
+      });
+    });
+  }
+})();
+
+    // =========================================================================
+    // 11. CONTROL DE SUSCRIPCIÓN PREMIUM
+    // =========================================================================
+    async function verificarSuscripcion() {
+        if (ES_USUARIO) return; // Los Usuarios siempre tienen todo gratis
+
+        try {
+            const { data, error } = await sb.from('push_subs')
+                .select('premium_fin')
+                .eq('user_id', USER_ID)
+                .single();
+
+            if (error || !data || !data.premium_fin) return;
+
+            const hoy = new Date().toISOString().split('T')[0];
+            const fechaVencimiento = data.premium_fin;
+
+            if (hoy > fechaVencimiento) {
+                console.log('⏳ Suscripción vencida. Modo Free activado.');
+                
+                const btnUbicacion = document.getElementById('btnVerUbicacionUsuario');
+                const btnAvisos = document.getElementById('btnAvisos');
+                
+                if (btnUbicacion) btnUbicacion.style.display = 'none';
+                if (btnAvisos) btnAvisos.style.display = 'none';
+                
+                if (cajaMensaje && cajaMensaje.textContent === '✅ Todo listo') {
+                    cajaMensaje.textContent = '🔒 Modo Básico. Renová Premium para ver el mapa.';
+                }
+            }
+        } catch (e) {
+            console.error('Error verificando suscripción:', e);
+        }
+    }
+                    
+                    
+// =========================================================================
+    // 12. BOTÓN PARA VER UBICACIÓN DEL USUARIO (CON RECORRIDO + PIN + GEOCODING)
+    // =========================================================================
+    function actualizarBotonCuidador() {
+        if (btnVerUbicacionUsuario) {
+            btnVerUbicacionUsuario.style.display = ES_USUARIO ? 'none' : 'block';
+        }
+    }
+
+    // Función para pedir/verificar PIN
+    function verificarPIN() {
+        let pinGuardado = localStorage.getItem('rs_pin_cuidador');
+        
+        if (!pinGuardado) {
+            let nuevoPin = prompt('🔒 Creá un PIN de 4 dígitos para proteger esta vista:\n\n(Solo vos podrás ver la ubicación del Usuario)');
+            if (nuevoPin && nuevoPin.length === 4 && !isNaN(nuevoPin)) {
+                localStorage.setItem('rs_pin_cuidador', nuevoPin);
+                alert('✅ PIN creado exitosamente.\n\nGuárdalo en tu memoria. Te lo vamos a pedir cada vez que quieras ver la ubicación.');
                 return true;
-            } catch (error) {
-                alert('No se pudieron guardar los datos en este dispositivo.');
+            } else {
+                alert('❌ PIN inválido. Debe ser exactamente 4 números.');
+                return false;
+            }
+        } else {
+            let intento = prompt('🔒 Ingresá tu PIN de 4 dígitos para ver la ubicación:');
+            if (intento === pinGuardado) {
+                return true;
+            } else {
+                alert('❌ PIN incorrecto. Acceso denegado.');
                 return false;
             }
         }
+    }
 
-        function escaparHtml(valor) {
-            return String(valor).replace(/[&<>"']/g, caracter => ({
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#039;'
-            }[caracter]));
+    // Función para limpiar el recorrido del mapa
+    function limpiarRecorrido() {
+        if (polylineRecorrido) {
+            mapaLeaflet.removeLayer(polylineRecorrido);
+            polylineRecorrido = null;
         }
+        marcadoresRecorrido.forEach(m => mapaLeaflet.removeLayer(m));
+        marcadoresRecorrido = [];
+    }
 
-        function abrirPanelDatos(tipo) {
-            tipoDatoActual = tipo;
-            const esLugar = tipo === 'lugares';
-            tituloDatos.textContent = esLugar ? 'Mis Lugares guardados' : 'Contactos de confianza';
-            inputDatoNombre.placeholder = esLugar ? 'Nombre del lugar' : 'Nombre del contacto';
-            inputDatoValor.placeholder = esLugar ? 'Dirección o referencia' : 'Teléfono (ej.: 911)';
-            inputDatoValor.type = esLugar ? 'text' : 'tel';
-            inputDatoValor.inputMode = esLugar ? 'text' : 'tel';
-            guardarDato.textContent = esLugar ? 'Guardar lugar' : 'Guardar contacto';
-            panelDatos.classList.add('visible');
-            panelDatos.setAttribute('aria-hidden', 'false');
-            renderizarDatos();
-            setTimeout(() => inputDatoNombre.focus(), 0);
-        }
-
-        function cerrarPanelDatos() {
-            panelDatos.classList.remove('visible');
-            panelDatos.setAttribute('aria-hidden', 'true');
-            inputDatoNombre.value = '';
-            inputDatoValor.value = '';
-        }
-
-        function renderizarDatos() {
-            const datos = leerDatos(claveDatosActual());
-            const esLugar = tipoDatoActual === 'lugares';
-            if (!datos.length) {
-                listaDatos.innerHTML = esLugar
-                    ? '<div class="dato-vacio">Todavía no guardaste ningún lugar.</div>'
-                    : '<div class="dato-vacio">Todavía no guardaste ningún contacto.</div>';
-                return;
-            }
-            listaDatos.innerHTML = datos.map((dato, indice) => `
-                <div class="dato-item">
-                    <strong>${escaparHtml(dato.nombre)}</strong>
-                    <small>${escaparHtml(dato.valor)}</small>
-                    <div class="dato-acciones">
-                        <button type="button" class="btn-principal-dato" data-accion="usar" data-indice="${indice}">${esLugar ? 'Abrir ruta' : 'Llamar'}</button>
-                        <button type="button" class="btn-eliminar-dato" data-accion="eliminar" data-indice="${indice}">Eliminar</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function guardarDatoActual() {
-            const nombre = inputDatoNombre.value.trim();
-            const valor = inputDatoValor.value.trim();
-            if (!nombre || !valor) {
-                alert(tipoDatoActual === 'lugares' ? 'Completá el nombre y la dirección.' : 'Completá el nombre y el teléfono.');
-                return;
-            }
-            const datos = leerDatos(claveDatosActual());
-            datos.push({ nombre, valor });
-            if (guardarDatos(claveDatosActual(), datos)) {
-                inputDatoNombre.value = '';
-                inputDatoValor.value = '';
-                renderizarDatos();
-                cajaMensaje.textContent = tipoDatoActual === 'lugares' ? 'Lugar guardado.' : 'Contacto guardado.';
-                inputDatoNombre.focus();
-            }
-        }
-
-        function usarDato(indice) {
-            const datos = leerDatos(claveDatosActual());
-            const dato = datos[indice];
-            if (!dato) return;
-            if (tipoDatoActual === 'lugares') {
-                window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dato.valor) + '&travelmode=walking', '_blank');
-                cajaMensaje.textContent = 'Abriendo ruta a ' + dato.nombre + '...';
+    if (btnVerUbicacionUsuario) {
+        btnVerUbicacionUsuario.addEventListener('click', async function() {
+            if (mostrandoUbicacionUsuario) {
+                // VOLVER A MI UBICACIÓN
+                limpiarRecorrido();
+                iniciarUbicacion();
+                this.innerHTML = '👁️ Ver ubicación del Usuario';
+                this.style.backgroundColor = '#7c3aed';
+                mostrandoUbicacionUsuario = false;
+                cajaMensaje.textContent = '✅ Mostrando tu ubicación.';
             } else {
-                const telefono = dato.valor.replace(/[^\d+]/g, '');
-                if (!telefono) {
-                    alert('El teléfono guardado no es válido.');
+                // VER UBICACIÓN DEL USUARIO
+                
+                // 1. Pedir PIN primero
+                if (!verificarPIN()) {
                     return;
                 }
-                window.location.href = 'tel:' + telefono;
-            }
-        }
+                
+                cajaMensaje.textContent = '🔍 Buscando al Usuario...';
+                
+                try {
+                    // 2. Buscar el ID del Usuario
+                    const r1 = await sb.from('push_subs').select('user_id').eq('rol', 'usuario').limit(1);
+                    
+                    if (r1.error || !r1.data || r1.data.length === 0) {
+                        alert('⚠️ No se encontró un Usuario vinculado.\n\nAsegurate de que el Usuario haya marcado su rol en Ajustes.');
+                        cajaMensaje.textContent = '✅ Todo listo';
+                        return;
+                    }
+                    const usuarioId = r1.data[0].user_id;
+                    
+                    // 3. Buscar últimas 20 ubicaciones
+                    const r2 = await sb.from('ubicaciones_ruta')
+                        .select('lat, lon, creado_en')
+                        .eq('user_id', usuarioId)
+                        .not('lat', 'is', null)
+                        .not('lon', 'is', null)
+                        .order('creado_en', { ascending: false })
+                        .limit(20);
+                    
+                    let puntosRecorrido = [];
+                    if (!r2.error && r2.data && r2.data.length > 0) {
+                        puntosRecorrido = r2.data.reverse();
+                    }
+                    
+                    // 4. Si no hay en ubicaciones_ruta, buscar último SOS
+                    if (puntosRecorrido.length === 0) {
+                        const r3 = await sb.from('sos_ruta')
+                            .select('lat, lon, creado_en')
+                            .eq('user_id', usuarioId)
+                            .not('lat', 'is', null)
+                            .not('lon', 'is', null)
+                            .order('creado_en', { ascending: false })
+                            .limit(1);
+                        
+                        if (!r3.error && r3.data && r3.data.length > 0) {
+                            puntosRecorrido = r3.data;
+                        }
+                    }
+                    
+                    // 5. Si no hay nada, mostrar error
+                    if (puntosRecorrido.length === 0 || puntosRecorrido[0].lat == null) {
+                        alert('⚠️ El Usuario aún no ha registrado ninguna ubicación.\n\nPedile que:\n1. Abra la app y espere 30 segundos\n2. O apriete el botón SOS rojo');
+                        cajaMensaje.textContent = '✅ Todo listo';
+                        return;
+                    }
+                    
+                    // 6. Calcular tiempo transcurrido
+                    const ultimaUbic = puntosRecorrido[puntosRecorrido.length - 1];
+                    const ahora = new Date();
+                    const haceCuanto = new Date(ultimaUbic.creado_en);
+                    const minutosPasados = Math.floor((ahora - haceCuanto) / 60000);
+                    
+                    let textoTiempo = '';
+                    if (minutosPasados < 1) textoTiempo = 'hace menos de 1 minuto';
+                    else if (minutosPasados < 60) textoTiempo = `hace ${minutosPasados} minuto${minutosPasados > 1 ? 's' : ''}`;
+                    else {
+                        const horas = Math.floor(minutosPasados / 60);
+                        textoTiempo = `hace ${horas} hora${horas > 1 ? 's' : ''}`;
+                    }
+                    
+                    // 7. Dibujar en el mapa
+                    limpiarRecorrido();
+                    const puntos = puntosRecorrido.map(p => [p.lat, p.lon]);
+                    
+                    polylineRecorrido = L.polyline(puntos, { color: '#2563eb', weight: 4, opacity: 0.7 }).addTo(mapaLeaflet);
+                    mapaLeaflet.fitBounds(polylineRecorrido.getBounds(), { padding: [30, 30] });
+                    
+                    // Marcador VERDE de inicio
+                    const iconoVerde = L.divIcon({
+                        className: 'custom-div-icon',
+                        html: "<div style='background-color:#16a34a;width:14px;height:14px;border-radius:50%;border:3px solid white;box-shadow:0 0 6px rgba(0,0,0,0.6);'></div>",
+                        iconSize: [14, 14], iconAnchor: [7, 7]
+                    });
+                    marcadoresRecorrido.push(L.marker(puntos[0], {icon: iconoVerde}).addTo(mapaLeaflet).bindPopup('🟢 Inicio del recorrido'));
+                    
+                    // Marcador ROJO de última ubicación
+                    const iconoRojo = L.divIcon({
+                        className: 'custom-div-icon',
+                        html: "<div style='background-color:#d32f2f;width:18px;height:18px;border-radius:50%;border:3px solid white;box-shadow:0 0 8px rgba(0,0,0,0.7);'></div>",
+                        iconSize: [18, 18], iconAnchor: [9, 9]
+                    });
 
-        listaDatos.addEventListener('click', evento => {
-            const boton = evento.target.closest('button[data-accion]');
-            if (!boton) return;
-            const indice = Number(boton.dataset.indice);
-            if (boton.dataset.accion === 'usar') {
-                usarDato(indice);
-                return;
-            }
-            const datos = leerDatos(claveDatosActual());
-            const dato = datos[indice];
-            if (dato && confirm('¿Eliminar "' + dato.nombre + '"?')) {
-                datos.splice(indice, 1);
-                guardarDatos(claveDatosActual(), datos);
-                renderizarDatos();
+                    // Obtener dirección de forma segura (sin romper el código si falla)
+                    let direccion = null;
+                    try {
+                        direccion = await obtenerDireccion(puntos[puntos.length - 1].lat, puntos[puntos.length - 1].lon);
+                    } catch (e) {
+                        console.error('Geocoding falló:', e);
+                    }
+                    
+                    const textoPopup = direccion 
+                        ? `🔴 <strong>Última ubicación</strong><br><small>${textoTiempo}</small><br><small style="color:#4b5563;">📍 ${direccion}</small>`
+                        : `🔴 Última ubicación<br><small>${textoTiempo}</small>`;
+                    
+                    const marcadorFin = L.marker(puntos[puntos.length - 1], {icon: iconoRojo}).addTo(mapaLeaflet).bindPopup(textoPopup);
+                    marcadoresRecorrido.push(marcadorFin);
+                    
+                    // 1. Cerrar el panel de ajustes de forma segura y directa
+                    const panel = document.getElementById('panelAjustes');
+                    if (panel) {
+                        panel.style.display = 'none';
+                    }
+                    
+                    // Disparamos el click del botón cerrar real (su ID en tu HTML es 'cerrarAjustes')
+                    const btnCerrarReal = document.getElementById('cerrarAjustes');
+                    if (btnCerrarReal) {
+                        btnCerrarReal.click();
+                    }
+
+                    // 2. Actualizar el botón y mostrar mensaje temporal
+                    this.innerHTML = '❌ Volver a mi ubicación';
+                    this.style.backgroundColor = '#d32f2f';
+                    cajaMensaje.textContent = '📍 Buscando dirección de la calle...';
+                    mostrandoUbicacionUsuario = true;
+
+                    // 3. Abrir el marcador en el mapa
+                    setTimeout(() => {
+                        marcadorFin.openPopup();
+                    }, 300);
+
+                    // 4. Obtener la dirección en segundo plano (sin bloquear la app)
+                    obtenerDireccion(puntos[puntos.length - 1].lat, puntos[puntos.length - 1].lon).then(direccion => {
+                        // Actualizar el popup con la dirección (o coordenadas si falla)
+                        const textoPopupFinal = direccion 
+                            ? `🔴 <strong>Última ubicación</strong><br><small>${textoTiempo}</small><br><small style="color:#4b5563;">📍 ${direccion}</small>`
+                            : `🔴 Última ubicación<br><small>${textoTiempo}</small><br><small style="color:#d97706;">📍 ${puntos[puntos.length - 1].lat.toFixed(4)}, ${puntos[puntos.length - 1].lon.toFixed(4)}</small>`;
+                        
+                        marcadorFin.setPopupContent(textoPopupFinal);
+                        
+                        // Actualizar el mensaje de la caja también
+                        cajaMensaje.textContent = direccion 
+                            ? `📍 Usuario visto ${textoTiempo} en ${direccion}`
+                            : `📍 Usuario visto ${textoTiempo} (Coordenadas: ${puntos[puntos.length - 1].lat.toFixed(4)}, ${puntos[puntos.length - 1].lon.toFixed(4)})`;
+                    }).catch(err => {
+                        console.error("Error geocoding:", err);
+                        cajaMensaje.textContent = `📍 Usuario visto ${textoTiempo} (Sin dirección exacta)`;
+                    });
+                    
+                } catch (e) {
+                    alert('❌ Error inesperado: ' + e.message);
+                    cajaMensaje.textContent = '✅ Todo listo';
+                }
             }
         });
-
-        function inicializarMapa() {
-            mapaLeaflet = L.map('mapa').setView([-37.3429, -57.0342], 15);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OpenStreetMap' }).addTo(mapaLeaflet);
-        }
-        function iniciarSOS() { sosActivo = true; progresoSOS.style.width = '100%'; temporizadorSOS = setTimeout(() => { if(sosActivo) activarSOS(); }, 1500); }
-        function cancelarSOS() { sosActivo = false; progresoSOS.style.width = '0%'; if(temporizadorSOS) clearTimeout(temporizadorSOS); }
-        botonSOS.addEventListener('mousedown', iniciarSOS);
-        botonSOS.addEventListener('touchstart', e=>{e.preventDefault(); iniciarSOS();}, {passive:false});
-        botonSOS.addEventListener('mouseup', cancelarSOS);
-        botonSOS.addEventListener('touchend', cancelarSOS);
-        botonSOS.addEventListener('mouseleave', cancelarSOS);
-
-        function iniciarUbicacion() {
-            if (!navigator.geolocation) { cajaMensaje.textContent = "Navegador no compatible"; return; }
-            cajaMensaje.textContent = "Buscando tu ubicación...";
-            navigator.geolocation.getCurrentPosition(pos => {
-                miUbicacion = pos.coords;
-                mapaLeaflet.setView([pos.coords.latitude, pos.coords.longitude], 16);
-                if (marcadorUsuario) mapaLeaflet.removeLayer(marcadorUsuario);
-                marcadorUsuario = L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(mapaLeaflet).bindPopup("&#128205; Estás aquí").openPopup();
-                cajaMensaje.textContent = "\u2705 Todo listo";
-            }, () => cajaMensaje.textContent = "Activa ubicación en tu teléfono", {enableHighAccuracy: true, timeout:10000});
-        }
-
-        function iniciarVoz() {
-            window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!window.SpeechRecognition) { cajaMensaje.textContent = "Usa Chrome/Android para voz"; return; }
-            if (reconocimiento) { reconocimiento.stop(); botonVoz.classList.remove('escuchando'); return; }
-            reconocimiento = new window.SpeechRecognition();
-            reconocimiento.lang = 'es-ES'; reconocimiento.continuous = false; reconocimiento.interimResults = false;
-            reconocimiento.onstart = () => { botonVoz.classList.add('escuchando'); cajaMensaje.textContent = "Te escucho... decí tu comando"; };
-            reconocimiento.onresult = e => {
-                cajaMensaje.innerHTML = '&#9989; Dijiste: <strong>"' + e.results[0][0].transcript.toLowerCase() + '"</strong>';
-                procesarComando(e.results[0][0].transcript.toLowerCase());
-                botonVoz.classList.remove('escuchando'); reconocimiento = null;
-            };
-            reconocimiento.onerror = () => { botonVoz.classList.remove('escuchando'); cajaMensaje.textContent = "No te escuché bien. Intentá de nuevo."; reconocimiento = null; };
-            reconocimiento.onend = () => { botonVoz.classList.remove('escuchando'); reconocimiento = null; };
-            reconocimiento.start();
-            setTimeout(() => { if (reconocimiento) { reconocimiento.stop(); botonVoz.classList.remove('escuchando'); cajaMensaje.textContent = "Se acabó el tiempo. Tocá el micrófono de nuevo."; reconocimiento = null; } }, 8000);
-        }
-
-        function procesarComando(texto) {
-            const lugares = { 'hospital': 'hospital cerca de mi', 'farmacia': 'farmacia cerca de mi', 'policia': 'comisaria cerca de mi', 'banco': 'banco cerca de mi', 'supermercado': 'supermercado cerca de mi', 'plaza': 'plaza cerca de mi', 'iglesia': 'iglesia cerca de mi', 'salud': 'centro de salud cerca de mi' };
-            let encontroLugar = false;
-            for (const [clave, busqueda] of Object.entries(lugares)) {
-                if (texto.includes(clave)) {
-                    window.open('https://www.google.com/maps/search/' + encodeURIComponent(busqueda), '_blank');
-                    encontroLugar = true; cajaMensaje.innerHTML = '&#128269; Buscando <strong>' + busqueda + '</strong> en el mapa...'; break;
-                }
-            }
-            if (!encontroLugar) {
-                if (texto.includes("camino") || texto.includes("llegar") || texto.includes("ruta") || texto.includes("ir a")) {
-                    panelAjustes.style.display = 'block'; inputDestino.style.display = 'block'; btnBuscarDestino.style.display = 'block'; inputDestino.focus();
-                    cajaMensaje.innerHTML += '<br>Escribí o decí tu destino específico';
-                } else if (texto.includes("compartir")) { compartirUbicacion(); }
-                else if (texto.includes("emergencia") || texto.includes("ayuda") || texto.includes("sos")) { activarSOS(); }
-                else if (texto.includes("llegue") || texto.includes("casa")) { llegueBien(); }
-                else if (texto.includes("llamar")) { if(confirm("Querés hacer una llamada?")) window.location.href = "tel:"; }
-                else { window.open('https://www.google.com/maps/search/' + encodeURIComponent(texto), '_blank'); cajaMensaje.innerHTML = '&#128269; Buscando "<strong>' + texto + '</strong>" en el mapa...'; }
-            }
-        }
-
-        function compartirUbicacion() {
-            if (!miUbicacion) { cajaMensaje.textContent = "No tengo ubicación aún"; return; }
-            window.open('https://wa.me/?text=' + encodeURIComponent('Mi ubicación: https://maps.google.com/?q=' + miUbicacion.latitude + ',' + miUbicacion.longitude), '_blank');
-            cajaMensaje.textContent = "Abriendo WhatsApp...";
-        }
-
-        function llegueBien() {
-            if (!miUbicacion) { cajaMensaje.textContent = "No tengo ubicación aún"; return; }
-            window.open('https://wa.me/?text=' + encodeURIComponent('Hola! Llegué bien a casa. Mi ubicación: https://maps.google.com/?q=' + miUbicacion.latitude + ',' + miUbicacion.longitude), '_blank');
-            cajaMensaje.textContent = "Abriendo WhatsApp...";
-        }
-
-        function activarSOS() {
-            if (confirm("¡ATENCIÓN! ¿Activar emergencia? Se avisará a tus contactos de confianza con tu ubicación.")) {
-                cajaMensaje.textContent = "SOS ACTIVADO - Avisando a contactos";
-            }
-        }
-
-        async function toggleLinterna() {
-            try {
-                if (!linternaActiva) {
-                    linternaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-                    const track = linternaStream.getVideoTracks()[0];
-                    if (track.getCapabilities().torch) {
-                        await track.applyConstraints({ advanced: [{ torch: true }] });
-                        linternaActiva = true; cajaMensaje.textContent = "Linterna encendida"; btnLinterna.textContent = "Apagar linterna";
-                    } else { alert("Tu dispositivo no soporta linterna"); linternaStream.getTracks().forEach(t => t.stop()); linternaStream = null; }
-                } else {
-                    linternaStream.getTracks().forEach(t => t.stop()); linternaStream = null; linternaActiva = false;
-                    cajaMensaje.textContent = "Linterna apagada"; btnLinterna.textContent = "Linterna";
-                }
-            } catch (e) { alert("No se pudo activar la linterna. Verificá los permisos de cámara."); }
-        }
-
-        btnSalud.addEventListener('click', () => window.open('https://www.google.com/maps/search/farmacia+o+centro+de+salud+cerca+de+mi', '_blank'));
-        btnPolicia.addEventListener('click', () => { if(confirm("Querés llamar ahora al número de emergencias?")) window.location.href = "tel:911"; });
-        btnHospital.addEventListener('click', () => window.open('https://www.google.com/maps/search/hospital+con+guardia+cerca+de+mi', '_blank'));
-        btnBanco.addEventListener('click', () => window.open('https://www.google.com/maps/search/banco+o+cajero+automatico+cerca+de+mi', '_blank'));
-        btnSuper.addEventListener('click', () => window.open('https://www.google.com/maps/search/supermercado+cerca+de+mi', '_blank'));
-        btnPlaza.addEventListener('click', () => window.open('https://www.google.com/maps/search/plaza+o+iglesia+cerca+de+mi', '_blank'));
-        btnLinterna.addEventListener('click', toggleLinterna);
-        btnLugares.addEventListener('click', () => abrirPanelDatos('lugares'));
-        btnContactos.addEventListener('click', () => abrirPanelDatos('contactos'));
-        cerrarDatos.addEventListener('click', cerrarPanelDatos);
-        guardarDato.addEventListener('click', guardarDatoActual);
-        inputDatoValor.addEventListener('keydown', evento => { if (evento.key === 'Enter') guardarDatoActual(); });
-        panelDatos.addEventListener('click', evento => { if (evento.target === panelDatos) cerrarPanelDatos(); });
+    }
+    // =========================================================================
+    // 13. PANTALLA DE BIENVENIDA (1 día de retraso, solo Cuidadores)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const modal = document.getElementById('modalBienvenida');
+        const btnActivar = document.getElementById('btnBienvenidaActivar');
+        const btnCerrar = document.getElementById('btnBienvenidaCerrar');
         
-        botonSalir.addEventListener('click', () => {
-            if(confirm("Seguro que querés salir de Ruta Segura?")) {
-                cajaMensaje.textContent = "Gracias por usar Ruta Segura. ¡Cuidate!";
-                setTimeout(() => { window.location.replace("https://www.google.com"); }, 1000);
-            }
-        });
+        // REGLA 1: Si ya está marcado como USUARIO, NO mostramos NADA.
+        if (ES_USUARIO) return;
 
-        botonAjustes.addEventListener('click', () => { panelAjustes.style.display = 'block'; inputDestino.style.display = 'none'; btnBuscarDestino.style.display = 'none'; });
-        cerrarAjustes.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); panelAjustes.style.display = 'none'; inputDestino.style.display = 'none'; btnBuscarDestino.style.display = 'none'; inputDestino.value = ''; });
-        btnRuta.addEventListener('click', () => {
-    inputDestino.style.display = 'block';
-    btnBuscarDestino.style.display = 'block';
-    inputDestino.focus();
-    inputDestino.placeholder = "Ej: Calle 36 y Avenida 7, Hospital, etc.";
-    cajaMensaje.textContent = "🧭 Escribí tu destino y tocá 'Buscar ruta'";
-    
-    // Permitir buscar presionando Enter
-    inputDestino.onkeypress = function(e) {
-        if(e.key === 'Enter') {
-            btnBuscarDestino.click();
+        // REGLA 2: Si ya vio el cartel antes, NO lo mostramos.
+        if (localStorage.getItem('rs_bienvenida_vista')) return;
+
+        // REGLA 3: El retraso de 1 día (24 horas = 86,400,000 ms)
+        const ahora = Date.now();
+        const primeraApertura = localStorage.getItem('rs_primera_apertura');
+
+        if (!primeraApertura) {
+            localStorage.setItem('rs_primera_apertura', ahora);
+            return; 
         }
-    };
-});
-        btnBuscarDestino.addEventListener('click', () => {
-            const destino = inputDestino.value.trim();
-            if (destino) {
-                window.open('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destino) + '&travelmode=walking', '_blank');
-                panelAjustes.style.display = 'none'; inputDestino.style.display = 'none'; btnBuscarDestino.style.display = 'none'; inputDestino.value = '';
-            } else { alert("Escribí un destino primero"); }
-        });
-        btnRutaRapida.addEventListener('click', () => {
-    panelAjustes.style.display = 'block';
-    inputDestino.style.display = 'block';
-    btnBuscarDestino.style.display = 'block';
-    inputDestino.focus();
-    inputDestino.placeholder = "Ej: Hospital Municipal, Plaza San Martín...";
-    cajaMensaje.textContent = "✏️ Escribí el destino y tocá 'Buscar ruta' o presioná Enter";
-    
-    // Permitir buscar presionando Enter
-    inputDestino.onkeypress = function(e) {
-        if(e.key === 'Enter') {
-            btnBuscarDestino.click();
+
+        const pasoUnDia = (ahora - primeraApertura) > 86400000; 
+
+        if (pasoUnDia && modal) {
+            modal.style.display = 'flex';
         }
-    };
-});
 
-        window.addEventListener('load', () => { inicializarMapa(); iniciarUbicacion(); });
-        botonVoz.addEventListener('click', iniciarVoz);
-        btnCompartir.addEventListener('click', compartirUbicacion);
-        btnLlegueBien.addEventListener('click', llegueBien);
-
-        const mensajes = [
-            "Consejo: Manten\u00e9 presionado el bot\u00f3n de emergencia por 2 segundos.",
-            "Toc\u00e1 el micr\u00f3fono y dec\u00ed 'Compartir' para enviar tu ubicaci\u00f3n.",
-            "Record\u00e1 cargar la bater\u00eda de tu celular antes de salir a caminar.",
-            "Conoc\u00e9 nuestras otras apps educativas en: Cursos IA para Mayores.",
-            "Caminar 20 minutos al d\u00eda mejora tu salud y tu \u00e1nimo. \u00a1Vos pod\u00e9s!",
-            "En el men\u00fa Ajustes ten\u00e9s acceso directo a hospitales y farmacias.",
-            "El modo avi\u00f3n gasta menos bater\u00eda. Usalo si necesit\u00e1s ahorrar."
-        ];
-        let indiceMensaje = 0;
-        setInterval(() => {
-            indiceMensaje = (indiceMensaje + 1) % mensajes.length;
-            espacioConsejos.style.opacity = 0;
-            setTimeout(() => { espacioConsejos.textContent = mensajes[indiceMensaje]; espacioConsejos.style.opacity = 1; }, 300);
-        }, 17000);
-        // Lógica para el botón de instalación manual
-let deferredPrompt;
-const btnInstalarManual = document.getElementById('btnInstalarManual');
-
-window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault(); // Evita que Chrome muestre su aviso automático
-    deferredPrompt = e;
-    // Mostramos nuestro botón personalizado
-    if(btnInstalarManual) btnInstalarManual.style.display = 'block';
-});
-
-if(btnInstalarManual) {
-    btnInstalarManual.addEventListener('click', async () => {
-        if (deferredPrompt) {
-            deferredPrompt.prompt(); // Muestra el aviso nativo de instalación
-            await deferredPrompt.userChoice; // Espera a que el usuario elija
-            deferredPrompt = null; // Limpiamos la variable
-            btnInstalarManual.style.display = 'none'; // Ocultamos el botón
-        } else {
-            alert("La app ya está instalada o tu navegador no permite instalarla desde aquí.");
-        }
-    });
-}
-
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./service-worker.js').then(reg => console.log('SW registrado:', reg)).catch(err => console.error('Error SW:', err));
+        if (btnActivar) {
+            btnActivar.addEventListener('click', function() {
+                const btnAjustes = document.getElementById('btnAvisos');
+                if (btnAjustes) btnAjustes.click(); 
+                localStorage.setItem('rs_bienvenida_vista', 'true');
+                modal.style.display = 'none';
             });
         }
+
+        if (btnCerrar) {
+            btnCerrar.addEventListener('click', function() {
+                localStorage.setItem('rs_bienvenida_vista', 'true');
+                modal.style.display = 'none';
+            });
+        }
+    });
+
+// =========================================================================
+    // 14. SISTEMA DE VINCULACIÓN POR CÓDIGO (VERSIÓN MEJORADA)
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', function() {
+        
+        // --- A. LÓGICA PARA EL USUARIO (Mostrar/Generar Código) ---
+        const btnGenerar = document.getElementById('btnGenerarCodigo');
+        const btnCerrar = document.getElementById('btnCerrarCodigo');
+        const codigoGenerado = document.getElementById('codigoGenerado');
+        const codigoTexto = document.getElementById('codigoTexto');
+        
+        if (btnGenerar) {
+            // Solo mostrar si es Usuario
+            btnGenerar.style.display = ES_USUARIO ? 'block' : 'none';
+            
+            btnGenerar.addEventListener('click', async function() {
+                try {
+                    // Buscar si ya tiene un código activo
+                    const { data: codigosExistentes, error } = await sb.from('codigos_vinculacion')
+                        .select('codigo')
+                        .eq('adulto_id', USER_ID)
+                        .eq('usada', false)
+                        .limit(1);
+                    
+                    let codigo;
+                    let esCodigoNuevo = false;
+                    
+                    if (codigosExistentes && codigosExistentes.length > 0) { 
+                        // Ya tiene código: mostrarlo (no generar uno nuevo)
+                        codigo = codigosExistentes[0].codigo;
+                    } else {
+                        // No tiene código: generar uno nuevo
+                        codigo = Math.floor(100000 + Math.random() * 900000).toString();
+                        await sb.from('codigos_vinculacion').insert({ 
+                            codigo: codigo, 
+                            adulto_id: USER_ID, 
+                            nombre_adulto: 'Usuario', 
+                            usada: false 
+                        });
+                        esCodigoNuevo = true;
+                    }
+                    
+                    // Mostrar el código en la tarjeta
+                    codigoTexto.textContent = codigo;
+                    
+                    // Cambiar el mensaje según si es nuevo o existente
+                    const tituloCodigo = codigoGenerado.querySelector('p:first-child');
+                    if (tituloCodigo) {
+                        if (esCodigoNuevo) {
+                            tituloCodigo.textContent = '🎉 Tu código de vinculación es:';
+                        } else {
+                            tituloCodigo.textContent = '📋 Tu código de vinculación es:';
+                        }
+                    }
+                    
+                    codigoGenerado.style.display = 'block';
+                    
+                } catch (e) { 
+                    console.error(e); 
+                    alert('❌ Error al generar código'); 
+                }
+            });
+        }
+        if (btnCerrar) { 
+            btnCerrar.addEventListener('click', function() { codigoGenerado.style.display = 'none'; }); 
+        }
+
+        // --- B. LÓGICA PARA EL CUIDADOR (Ingresar Código) ---
+        const btnIngresar = document.getElementById('btnIngresarCodigo');
+        const msgVinculacion = document.getElementById('msgVinculacion');
+
+        if (btnIngresar) {
+            // Solo mostrar si es Cuidador
+            btnIngresar.style.display = ES_USUARIO ? 'none' : 'block';
+
+            btnIngresar.addEventListener('click', async function() {
+                const codigoIngresado = prompt('🔗 Ingresá el código de 6 dígitos que te dio tu familiar:');
+                
+                if (!codigoIngresado || codigoIngresado.length !== 6) {
+                    alert('❌ El código debe tener exactamente 6 números.');
+                    return;
+                }
+
+                if (msgVinculacion) {
+                    msgVinculacion.textContent = '⏳ Buscando código...';
+                    msgVinculacion.style.display = 'block';
+                    msgVinculacion.style.color = '#d97706';
+                }
+
+                try {
+                    const { data, error } = await sb.from('codigos_vinculacion')
+                        .select('adulto_id')
+                        .eq('codigo', codigoIngresado)
+                        .eq('usada', false)
+                        .single();
+
+                    if (error || !data) {
+                        if (msgVinculacion) {
+                            msgVinculacion.textContent = '❌ Código no válido o ya usado.';
+                            msgVinculacion.style.color = '#dc2626';
+                        } else {
+                            alert('❌ Código no válido o ya usado.');
+                        }
+                        return;
+                    }
+
+                    const usuarioVinculadoId = data.adulto_id;
+
+                    // Actualizamos la fila del cuidador actual para guardar a quién cuida
+                    const { error: updateError } = await sb.from('push_subs')
+                        .update({ usuario_vinculado_id: usuarioVinculadoId })
+                        .eq('user_id', USER_ID);
+
+                    if (updateError) throw updateError;
+
+                    if (msgVinculacion) {
+                        msgVinculacion.textContent = '✅ ¡Vinculación exitosa! Ya podés ver su ubicación.';
+                        msgVinculacion.style.color = '#059669';
+                    } else {
+                        alert('✅ ¡Vinculación exitosa!');
+                    }
+                    
+                    localStorage.setItem('rs_usuario_vinculado', usuarioVinculadoId);
+
+                } catch (e) {
+                    console.error(e);
+                    if (msgVinculacion) {
+                        msgVinculacion.textContent = '❌ Error de conexión.';
+                        msgVinculacion.style.color = '#dc2626';
+                    } else {
+                        alert('❌ Error de conexión.');
+                    }
+                }
+            });
+        }
+    });
+
+    // =========================================================================
+    // 15. INICIALIZACIÓN FINAL Y INDICADOR DE NUBE
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. Verificar suscripción y actualizar botones
+        verificarSuscripcion();
+        actualizarBotonCuidador();
+        
+        // 2. Indicador de estado de conexión a la nube
+        const indicator = document.getElementById('nube-indicator');
+        if (indicator) {
+            sb.from('sos_ruta').select('id').limit(1).then(res => {
+                if (res.error) {
+                    indicator.innerHTML = '❌ Sin conexión a la nube';
+                    indicator.style.background = '#fee2e2';
+                    indicator.style.color = '#dc2626';
+                } else {
+                    indicator.innerHTML = '✅ Conectado a la nube';
+                    indicator.style.background = '#d1fae5';
+                    indicator.style.color = '#059669';
+                }
+            }).catch(() => {
+                indicator.innerHTML = '⚠️ Error de conexión';
+                indicator.style.background = '#fef3c7';
+                indicator.style.color = '#d97706';
+            });
+        }
+    });
+       
+// =========================================================================
+    // HISTORIAL DE ACTIVIDAD (Solo Cuidador)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnVerHistorial = document.getElementById('btnVerHistorial');
+        const btnCerrarHistorial = document.getElementById('btnCerrarHistorial');
+        const modalHistorial = document.getElementById('modalHistorial');
+        const listaHistorial = document.getElementById('listaHistorial');
+
+        if (btnVerHistorial) {
+            // Solo mostrar si es Cuidador (o si querés que el Usuario también lo vea, cambiá 'none' por 'block')
+            btnVerHistorial.style.display = ES_USUARIO ? 'none' : 'block';
+
+            btnVerHistorial.addEventListener('click', async function() {
+                modalHistorial.style.display = 'flex';
+                listaHistorial.innerHTML = '<p style="text-align:center; color:#6b7280;">⏳ Cargando historial...</p>';
+
+                try {
+                    // Determinar qué usuario consultar
+                    let usuarioId;
+                    
+                    if (ES_USUARIO) {
+                        // Si soy Usuario, ver mi propio historial
+                        usuarioId = USER_ID;
+                    } else {
+                        // Si soy Cuidador, ver el historial del Usuario vinculado
+                        usuarioId = localStorage.getItem('rs_usuario_vinculado');
+                        
+                        if (!usuarioId) {
+                            // Si no hay vinculación por código, buscar por rol
+                            const r1 = await sb.from('push_subs').select('user_id').eq('rol', 'usuario').limit(1);
+                            if (r1.data && r1.data.length > 0) {
+                                usuarioId = r1.data[0].user_id;
+                            }
+                        }
+                    }
+
+                    if (!usuarioId) {
+                        listaHistorial.innerHTML = '<p style="text-align:center; color:#dc2626;">❌ No hay usuario para consultar</p>';
+                        return;
+                    }
+
+                    // Buscar últimas 50 actividades
+                    const { data, error } = await sb.from('actividad_ruta')
+                        .select('accion, creado_en')
+                        .eq('user_id', usuarioId)
+                        .order('creado_en', { ascending: false })
+                        .limit(50);
+
+                    if (error) {
+                        console.error('Error Supabase:', error);
+                        listaHistorial.innerHTML = '<p style="text-align:center; color:#dc2626;">❌ Error: ' + error.message + '</p>';
+                        return;
+                    }
+
+                    if (!data || data.length === 0) {
+                        listaHistorial.innerHTML = '<p style="text-align:center; color:#6b7280;">📭 Sin actividad registrada aún</p>';
+                        return;
+                    }
+
+                    // Mostrar actividades con formato bonito
+                    listaHistorial.innerHTML = data.map(act => {
+                        const fecha = new Date(act.creado_en);
+                        const fechaFormateada = fecha.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                        const horaFormateada = fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+
+                        let icono = '📱';
+                        let texto = act.accion;
+                        
+                        if (act.accion === 'app_abierta') {
+                            icono = '📱';
+                            texto = 'Abrió la aplicación';
+                        } else if (act.accion === 'sos_activado') {
+                            icono = '🚨';
+                            texto = 'Activó emergencia SOS';
+                        } else if (act.accion.startsWith('Entró a ')) {
+                            icono = '🏡';
+                            texto = act.accion;
+                        } else if (act.accion.startsWith('Salió de ')) {
+                            icono = '🚶';
+                            texto = act.accion;
+                        }
+
+                        return `
+                            <div style="padding:12px; background:#f9fafb; border-radius:8px; border-left:4px solid #1976d2;">
+                                <div style="font-size:16px; font-weight:bold; color:#1f2937;">${icono} ${texto}</div>
+                                <div style="font-size:13px; color:#6b7280; margin-top:4px;">${fechaFormateada} a las ${horaFormateada}</div>
+                            </div>
+                        `;
+                    }).join('');
+
+                } catch (e) {
+                    console.error(e);
+                    listaHistorial.innerHTML = '<p style="text-align:center; color:#dc2626;">❌ Error al cargar historial</p>';
+                }
+            }); // <-- Cierra el addEventListener
+        } // <-- ¡ESTE ERA EL CORCHETE QUE FALTABA! Cierra el if (btnVerHistorial)
+
+        if (btnCerrarHistorial) {
+            btnCerrarHistorial.addEventListener('click', function() {
+                modalHistorial.style.display = 'none';
+            });
+        }
+
+        // Cerrar modal al tocar fuera
+        modalHistorial.addEventListener('click', function(e) {
+            if (e.target === modalHistorial) {
+                modalHistorial.style.display = 'none';
+            }
+        });
+    });
+        // =========================================================================
+    // 16. ZONAS SEGURAS (GEOFENCING - CARGA POR GPS)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnZonas = document.getElementById('btnZonasSeguras');
+        const modalZonas = document.getElementById('modalZonas');
+        const btnCerrarZonas = document.getElementById('btnCerrarZonas');
+        const btnObtenerGPS = document.getElementById('btnObtenerGPS');
+        const formZona = document.getElementById('formZona');
+        const btnGuardarZona = document.getElementById('btnGuardarZona');
+        const listaZonas = document.getElementById('listaZonas');
+        
+        let latActual = null;
+        let lonActual = null;
+
+        // Abrir modal
+        if (btnZonas) {
+            btnZonas.addEventListener('click', function() {
+                modalZonas.style.display = 'flex';
+                cargarListaZonas();
+            });
+        }
+
+        // Cerrar modal
+        if (btnCerrarZonas) {
+            btnCerrarZonas.addEventListener('click', () => modalZonas.style.display = 'none');
+        }
+        modalZonas.addEventListener('click', (e) => {
+            if (e.target === modalZonas) modalZonas.style.display = 'none';
+        });
+
+        // Obtener GPS
+        if (btnObtenerGPS) {
+            btnObtenerGPS.addEventListener('click', function() {
+                if (!navigator.geolocation) {
+                    alert('❌ Tu navegador no soporta geolocalización.');
+                    return;
+                }
+                btnObtenerGPS.textContent = '📡 Buscando satélites...';
+                btnObtenerGPS.disabled = true;
+
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        latActual = pos.coords.latitude;
+                        lonActual = pos.coords.longitude;
+                        btnObtenerGPS.textContent = '✅ Ubicación obtenida';
+                        btnObtenerGPS.style.background = '#059669';
+                        formZona.style.display = 'block';
+                        setTimeout(() => {
+                            btnObtenerGPS.disabled = false;
+                            btnObtenerGPS.textContent = '📍 Obtener mi ubicación actual';
+                            btnObtenerGPS.style.background = '#0ea5e9';
+                        }, 2000);
+                    },
+                    (err) => {
+                        alert('⚠️ No se pudo obtener la ubicación. Asegurate de tener el GPS activado y dar permisos.');
+                        btnObtenerGPS.disabled = false;
+                        btnObtenerGPS.textContent = '📍 Obtener mi ubicación actual';
+                    },
+                    { enableHighAccuracy: true, timeout: 10000 }
+                );
+            });
+        }
+
+        // Guardar Zona
+        if (btnGuardarZona) {
+            btnGuardarZona.addEventListener('click', async function() {
+                const nombre = document.getElementById('inputNombreZona').value.trim();
+                const radio = parseInt(document.getElementById('inputRadioZona').value);
+
+                if (!nombre || !radio || latActual === null) {
+                    alert('⚠️ Completá el nombre y asegurate de haber obtenido la ubicación.');
+                    return;
+                }
+
+                // Determinar el ID del usuario dueño de la zona
+                // Si es Cuidador, la zona es del Usuario vinculado. Si es Usuario, es suyo propio.
+                const targetUserId = localStorage.getItem('rs_usuario_vinculado') || USER_ID;
+
+                try {
+                    // 1. Verificar límite de 10 zonas
+                    const { count, error: countError } = await sb
+                        .from('zonas_seguras')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('user_id', targetUserId);
+
+                    if (countError) throw countError;
+                    if (count >= 10) {
+                        alert('⚠️ Límite alcanzado: Ya tenés 10 Zonas Seguras. Eliminá una para agregar otra.');
+                        return;
+                    }
+
+                    // 2. Guardar en Supabase
+                    const { error } = await sb.from('zonas_seguras').insert({
+                        user_id: targetUserId,
+                        nombre: nombre,
+                        lat: latActual,
+                        lon: lonActual,
+                        radio_metros: radio
+                    });
+
+                    if (error) throw error;
+
+                    alert('✅ ¡Zona Segura guardada con éxito!');
+                    document.getElementById('inputNombreZona').value = '';
+                    formZona.style.display = 'none';
+                    latActual = null;
+                    lonActual = null;
+                    cargarListaZonas(); // Refrescar lista
+
+                } catch (e) {
+                    console.error(e);
+                    alert('❌ Error al guardar la zona: ' + e.message);
+                }
+            });
+        }
+
+        // Función para cargar la lista
+        async function cargarListaZonas() {
+            const targetUserId = localStorage.getItem('rs_usuario_vinculado') || USER_ID;
+            listaZonas.innerHTML = '<p style="text-align:center; color:#6b7280;">⏳ Cargando...</p>';
+
+            try {
+                const { data, error } = await sb
+                    .from('zonas_seguras')
+                    .select('id, nombre, radio_metros, creado_en')
+                    .eq('user_id', targetUserId)
+                    .order('creado_en', { ascending: false });
+
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    listaZonas.innerHTML = '<p style="text-align:center; color:#6b7280; font-size:14px;">📭 No tenés zonas guardadas aún.</p>';
+                    return;
+                }
+
+                // Generamos la lista con un botón que tiene un "data-id" en lugar de onclick
+                listaZonas.innerHTML = data.map(zona => `
+                    <div style="padding:12px; background:#f9fafb; border-radius:8px; border-left:4px solid #0ea5e9; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <div style="font-weight:bold; color:#1f2937;">🏡 ${zona.nombre}</div>
+                            <div style="font-size:12px; color:#6b7280;">Radio: ${zona.radio_metros}m</div>
+                        </div>
+                        <button class="btn-eliminar-zona" data-id="${zona.id}" style="background:#fee2e2; color:#dc2626; border:none; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px;">🗑️</button>
+                    </div>
+                `).join('');
+
+            } catch (e) {
+                console.error(e);
+                listaZonas.innerHTML = '<p style="text-align:center; color:#dc2626;">❌ Error al cargar zonas.</p>';
+            }
+        }
+        
+        // Escuchar clicks en los botones de eliminar (Event Delegation)
+        listaZonas.addEventListener('click', async function(e) {
+            // Buscamos si se tocó el botón del tacho o algo dentro de él
+            const btnEliminar = e.target.closest('.btn-eliminar-zona');
+            if (!btnEliminar) return;
+
+            const idZona = btnEliminar.dataset.id;
+            if (!idZona) return;
+
+            if (!confirm('¿Seguro que querés eliminar esta Zona Segura?')) return;
+
+            try {
+                const { error } = await sb.from('zonas_seguras').delete().eq('id', idZona);
+                if (error) throw error;
+                
+                // Recargar la lista inmediatamente
+                cargarListaZonas();
+            } catch (e) {
+                console.error(e);
+                alert('❌ Error al eliminar: ' + e.message);
+            }
+        });
+        
+        // Función global para eliminar (necesita estar en window para el onclick del HTML)
+        window.eliminarZona = async function(id) {
+            if (!confirm('¿Seguro que querés eliminar esta Zona Segura?')) return;
+            try {
+                const { error } = await sb.from('zonas_seguras').delete().eq('id', id);
+                if (error) throw error;
+                cargarListaZonas();
+            } catch (e) {
+                alert('❌ Error al eliminar.');
+            }
+        };
+    });
+        // =========================================================================
+    // BOTÓN DE PRUEBA PARA GEOFENCING (con logs detallados)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnProbar = document.getElementById('btnProbarGeofencing');
+        if (!btnProbar) return;
+
+        btnProbar.addEventListener('click', async function() {
+            if (!navigator.geolocation) {
+                alert('❌ Tu navegador no soporta geolocalización.');
+                return;
+            }
+
+            btnProbar.textContent = '📡 Probando...';
+            btnProbar.disabled = true;
+
+            try {
+                // 1. Obtener ubicación actual
+                const pos = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                        enableHighAccuracy: true, 
+                        timeout: 10000 
+                    });
+                });
+
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+
+                // 2. Buscar zonas del usuario
+                const { data: zonas, error } = await sb
+                    .from('zonas_seguras')
+                    .select('id, nombre, lat, lon, radio_metros, user_id')
+                    .eq('user_id', USER_ID);
+
+                let mensaje = `📍 Tu ubicación:\nLat: ${lat.toFixed(5)}\nLon: ${lon.toFixed(5)}\n\n`;
+                mensaje += `🆔 Tu USER_ID:\n${USER_ID}\n\n`;
+
+                if (error || !zonas || zonas.length === 0) {
+                    mensaje += `❌ No se encontraron zonas para tu USER_ID.\n\n`;
+                    mensaje += `Posibles causas:\n`;
+                    mensaje += `1. No guardaste zonas con este USER_ID\n`;
+                    mensaje += `2. Las zonas se guardaron con otro USER_ID\n`;
+                    alert(mensaje);
+                    btnProbar.textContent = '🧪 PROBAR Geofencing (temporal)';
+                    btnProbar.disabled = false;
+                    return;
+                }
+
+                mensaje += `✅ Zonas encontradas: ${zonas.length}\n\n`;
+
+                // 3. Calcular distancia a cada zona
+                for (const zona of zonas) {
+                    const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
+                    const estaDentro = distancia <= zona.radio_metros;
+                    const estadoClave = `zona_${zona.id}_estado`;
+                    const estadoAnterior = localStorage.getItem(estadoClave) || 'desconocido';
+                    
+                    mensaje += `🏡 Zona: ${zona.nombre}\n`;
+                    mensaje += `   Radio: ${zona.radio_metros}m\n`;
+                    mensaje += `   Distancia: ${Math.round(distancia)}m\n`;
+                    mensaje += `   ¿Dentro?: ${estaDentro ? 'SÍ ✅' : 'NO ❌'}\n`;
+                    mensaje += `   Estado anterior: ${estadoAnterior}\n`;
+                    mensaje += `   Estado actual: ${estaDentro ? 'dentro' : 'fuera'}\n\n`;
+
+                    // 4. Si cambió el estado, registrar
+                    const estadoActual = estaDentro ? 'dentro' : 'fuera';
+                    if (estadoAnterior !== estadoActual) {
+                        const accion = estaDentro ? `Entró a ${zona.nombre}` : `Salió de ${zona.nombre}`;
+                        await registrarActividad(accion);
+                        localStorage.setItem(estadoClave, estadoActual);
+                        mensaje += `   📝 Registrado: "${accion}"\n\n`;
+                    } else {
+                        mensaje += `   ⏸️ Sin cambios (no se registra)\n\n`;
+                    }
+                }
+
+                alert(mensaje);
+
+            } catch (e) {
+                alert('❌ Error: ' + e.message);
+            }
+
+            btnProbar.textContent = '🧪 PROBAR Geofencing (temporal)';
+            btnProbar.disabled = false;
+        });
+    });
+        // =========================================================================
+    // CONFIGURACIÓN OBLIGATORIA DE NOTIFICACIONES (SOLO CUIDADORES)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const modalConfig = document.getElementById('modalConfigObligatoria');
+        const btnActivarObligatorio = document.getElementById('btnActivarObligatorio');
+        const btnAvisosOculto = document.getElementById('btnAvisos'); // El botón original que ahora está oculto
+
+        // 1. Si es Cuidador y NO activó los avisos, mostrar el modal a pantalla completa
+        if (!ES_USUARIO && !localStorage.getItem('rs_push_activado')) {
+            if (modalConfig) modalConfig.style.display = 'flex';
+        }
+
+        // 2. Cuando toca el botón del modal, disparamos el botón oculto de Ajustes
+        if (btnActivarObligatorio && btnAvisosOculto) {
+            btnActivarObligatorio.addEventListener('click', function() {
+                btnActivarObligatorio.textContent = '⏳ Configurando alertas...';
+                btnActivarObligatorio.disabled = true;
+                
+                // Simulamos el click en el botón original que ya tiene toda la lógica de Push
+                btnAvisosOculto.click(); 
+            });
+        }
+// 3. Escuchamos cuando el proceso de Push termina con éxito
+        const observer = setInterval(() => {
+            if (localStorage.getItem('rs_push_activado') === 'true') {
+                clearInterval(observer);
+                if (modalConfig) modalConfig.style.display = 'none';
+            }
+        }, 1000);
+    }); // <-- Cierra el DOMContentLoaded de Configuración Obligatoria
+
+    // =========================================================================
+    // BOTÓN CÍRCULO VITAL (Vincula a la otra app)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnCirculoVital = document.getElementById('btnCirculoVital');
+        if (btnCirculoVital) {
+            btnCirculoVital.addEventListener('click', function() {
+                if (typeof abrirPanelDatos === 'function') abrirPanelDatos('contactos'); else panelAjustes.style.display = 'block';
+            });
+        }
+    });
+        // =========================================================================
+    // BOTÓN DE PRUEBA DE NOTIFICACIONES (VÍA SERVICE WORKER LOCAL)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnTest = document.getElementById('btnTestNotificacion');
+        if (!btnTest) return;
+        if (ES_USUARIO) { btnTest.style.display = 'none'; return; }
+
+        btnTest.addEventListener('click', async function() {
+            btnTest.textContent = '📡 Enviando...';
+            btnTest.disabled = true;
+
+            try {
+                // 1. Verificar que el Service Worker esté activo
+                if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+                    alert('❌ No hay Service Worker activo.\n\nPor favor, recargá la página (F5 o deslizar hacia abajo) y volvé a intentar.');
+                    btnTest.textContent = '🧪 Enviar notificación de prueba';
+                    btnTest.disabled = false;
+                    return;
+                }
+
+                // 2. Enviar el mensaje al Service Worker
+                navigator.serviceWorker.controller.postMessage({
+                    tipo: 'test-notification',
+                    titulo: '🧪 Prueba de Ruta Segura',
+                    cuerpo: '✅ Las notificaciones funcionan correctamente desde el Service Worker',
+                    tag: 'test-local'
+                });
+
+                alert('✅ Orden enviada al Service Worker.\n\nRevisá la barra de notificaciones de tu celular.');
+                btnTest.textContent = '✅ Enviada';
+                
+                setTimeout(() => {
+                    btnTest.textContent = '🧪 Enviar notificación de prueba';
+                    btnTest.disabled = false;
+                }, 3000);
+
+            } catch (e) {
+                alert('❌ Error: ' + e.message);
+                btnTest.textContent = '🧪 Enviar notificación de prueba';
+                btnTest.disabled = false;
+            }
+        });
+    });
+        // =========================================================================
+    // RENOVACIÓN AUTOMÁTICA DE PUSH (Autocontenida - no depende de otras funciones)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', async function() {
+        // Solo ejecutar si es Cuidador
+        if (ES_USUARIO) {
+            console.log('🔔 Es Usuario, no se renueva push');
+            return;
+        }
+
+        // Verificar que tenga permisos de notificación
+        if (!('Notification' in window) || Notification.permission !== 'granted') {
+            console.log('🔔 Cuidador sin permisos de notificación. No se renueva push.');
+            return;
+        }
+
+        try {
+            console.log('🔄 Iniciando renovación automática de push...');
+
+            // Función auxiliar para convertir base64 a Uint8Array (autocontenida)
+            function urlBase64ToUint8Array(base64String) {
+                const padding = '='.repeat((4 - base64String.length % 4) % 4);
+                const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                const rawData = atob(base64);
+                const outputArray = new Uint8Array(rawData.length);
+                for (let i = 0; i < rawData.length; ++i) {
+                    outputArray[i] = rawData.charCodeAt(i);
+                }
+                return outputArray;
+            }
+
+            // 1. Obtener clave VAPID
+            const r = await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-init');
+            const j = await r.json();
+            
+            if (!j.publicKey) {
+                console.error('❌ No se pudo obtener la clave VAPID');
+                return;
+            }
+            
+            console.log('✅ Clave VAPID obtenida');
+
+            // 2. Desuscribir la vieja (si existe)
+            const reg = await navigator.serviceWorker.ready;
+            const vieja = await reg.pushManager.getSubscription();
+            if (vieja) {
+                await vieja.unsubscribe();
+                console.log('✅ Desuscripción anterior eliminada');
+            }
+
+            // 3. Crear nueva suscripción
+            const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(j.publicKey)
+            });
+
+            const json = sub.toJSON();
+            console.log('✅ Nueva suscripción creada. Endpoint:', json.endpoint.substring(0, 50));
+
+            // 4. Borrar la fila vieja en Supabase
+            await sb.from('push_subs').delete().eq('user_id', USER_ID);
+            await new Promise(resolve => setTimeout(resolve, 500));
+
+            // 5. Insertar la nueva con endpoint fresco
+            const ins = await sb.from('push_subs').insert({
+                endpoint: json.endpoint,
+                p256dh: json.keys.p256dh,
+                auth: json.keys.auth,
+                user_id: USER_ID,
+                rol: 'cuidador',
+                premium_fin: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
+            });
+
+            if (ins.error) {
+                console.error('❌ Error al guardar nueva suscripción:', ins.error);
+                return;
+            }
+
+            // 6. Actualizar flag
+            localStorage.setItem('rs_push_activado', 'true');
+
+            console.log('✅ Suscripción push renovada automáticamente');
+
+        } catch (e) {
+            console.error('❌ Error en renovación automática de push:', e);
+        }
+    });
+        // TEST: Verificar si el código se ejecuta
+    console.log('🔍 TEST: El script se cargó correctamente');
+    console.log('🔍 ES_USUARIO:', ES_USUARIO);
+    console.log('🔍 Permiso notificación:', Notification.permission);
+        
+
+
+// =========================================================================
+    // BOTÓN REACTIVAR NOTIFICACIONES - CON DIAGNÓSTICO COMPLETO
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnReactivar = document.getElementById('btnReactivarPush');
+        const msgReactivar = document.getElementById('msgReactivar');
+        
+        if (!btnReactivar) return;
+        if (ES_USUARIO) { btnReactivar.style.display = 'none'; return; }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        btnReactivar.addEventListener('click', async function() {
+            btnReactivar.disabled = true;
+            btnReactivar.textContent = '⏳ Activando...';
+            msgReactivar.textContent = '';
+            msgReactivar.style.color = '#6b7280';
+
+            try {
+                // 1. Permisos
+                if (!('Notification' in window)) {
+                    msgReactivar.textContent = '❌ Navegador no soporta notificaciones';
+                    msgReactivar.style.color = '#dc2626';
+                    btnReactivar.disabled = false;
+                    btnReactivar.textContent = '🔔 Reactivar Notificaciones Push';
+                    return;
+                }
+
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                    msgReactivar.textContent = '❌ Permiso denegado';
+                    msgReactivar.style.color = '#dc2626';
+                    btnReactivar.disabled = false;
+                    btnReactivar.textContent = '🔔 Reactivar Notificaciones Push';
+                    return;
+                }
+
+                msgReactivar.textContent = '1/5 Obteniendo clave VAPID...';
+
+                // 2. Clave VAPID
+                const r = await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-init');
+                const j = await r.json();
+                if (!j.publicKey) throw new Error('No hay clave VAPID');
+                
+                msgReactivar.textContent = '2/5 Clave obtenida: ' + j.publicKey.substring(0, 20) + '...';
+
+                // 3. Desuscribir vieja
+                const reg = await navigator.serviceWorker.ready;
+                const vieja = await reg.pushManager.getSubscription();
+                if (vieja) {
+                    await vieja.unsubscribe();
+                    msgReactivar.textContent = '3/5 Suscripción vieja eliminada';
+                } else {
+                    msgReactivar.textContent = '3/5 No había suscripción previa';
+                }
+
+                // 4. Nueva suscripción
+                const sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(j.publicKey)
+                });
+                const json = sub.toJSON();
+                
+                msgReactivar.textContent = '4/5 Nuevo endpoint: ' + json.endpoint.substring(0, 40) + '...';
+
+                // 5. Guardar en Supabase
+                await sb.from('push_subs').delete().eq('user_id', USER_ID);
+                await new Promise(resolve => setTimeout(resolve, 500));
+
+                const ins = await sb.from('push_subs').insert({
+                    endpoint: json.endpoint,
+                    p256dh: json.keys.p256dh,
+                    auth: json.keys.auth,
+                    user_id: USER_ID,
+                    rol: 'cuidador',
+                    premium_fin: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
+                });
+
+                if (ins.error) throw new Error('Error Supabase: ' + ins.error.message);
+
+                localStorage.setItem('rs_push_activado', 'true');
+                
+                msgReactivar.innerHTML = '✅ ¡Listo!<br><small style="color:#059669;">Endpoint: ' + json.endpoint.substring(0, 50) + '...</small>';
+                msgReactivar.style.color = '#059669';
+                btnReactivar.textContent = '✅ Notificaciones Activas';
+
+                setTimeout(() => {
+                    btnReactivar.disabled = false;
+                    btnReactivar.textContent = '🔔 Reactivar Notificaciones Push';
+                }, 5000);
+
+            } catch (e) {
+                msgReactivar.textContent = '❌ Error: ' + e.message;
+                msgReactivar.style.color = '#dc2626';
+                btnReactivar.disabled = false;
+                btnReactivar.textContent = '🔔 Reactivar Notificaciones Push';
+            }
+        });
+    });
+
+    // Sincronización de suscripciones renovadas por el service worker.
+    async function guardarSuscripcionRenovadaRuta(subscription) {
+        if (!subscription || !USER_ID || !subscription.endpoint || !subscription.keys) return;
+        try {
+            await sb.from('push_subs').delete().eq('user_id', USER_ID);
+            await sb.from('push_subs').insert({
+                endpoint: subscription.endpoint,
+                p256dh: subscription.keys.p256dh,
+                auth: subscription.keys.auth,
+                user_id: USER_ID,
+                rol: ES_USUARIO ? 'usuario' : 'cuidador'
+            });
+            localStorage.setItem('rs_push_activado', 'true');
+            console.log('✅ Suscripción renovada sincronizada con Ruta Segura');
+        } catch (e) {
+            console.warn('No se pudo sincronizar la suscripción renovada:', e.message);
+        }
+    }
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', event => {
+            if (event.data?.type === 'PUSH_SUBSCRIPTION_UPDATED') {
+                guardarSuscripcionRenovadaRuta(event.data.subscription);
+            }
+        });
+        navigator.serviceWorker.ready.then(reg => {
+            if (reg.active) reg.active.postMessage({ type: 'SET_USER_ID', userId: USER_ID });
+        }).catch(() => {});
+    }
+
     </script>
 </body>
 </html>
+    
+    
