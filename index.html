@@ -429,6 +429,30 @@
             </div>
         </div>
     </div>
+    <div class="pantalla-config">
+  <h2>⚙️ Configuración de Alertas</h2>
+  
+  <div class="opcion-alerta">
+    <label>
+      <input type="checkbox" id="switch-salida">
+      🔔 Notificar cuando salgo de una zona segura
+    </label>
+  </div>
+
+  <div class="opcion-alerta">
+    <label>
+      <input type="checkbox" id="switch-entrada">
+      🔔 Notificar cuando llego a una zona segura
+    </label>
+  </div>
+
+  <div class="info-acuse">
+    <p>ℹ️ <strong>Acuse de recibo:</strong> Las alertas importantes requerirán que el cuidador confirme que las leyó.</p>
+  </div>
+
+  <button id="btn-guardar-config">💾 Guardar cambios</button>
+</div>
+
     <!-- MODAL DE CONFIGURACIÓN OBLIGATORIA (Solo para Cuidadores) -->
     <div id="modalConfigObligatoria" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:99999; align-items:center; justify-content:center; padding:20px;">
         <div style="background:white; border-radius:16px; padding:30px; max-width:340px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
@@ -463,6 +487,86 @@
             return v.toString(16);
         });
     }
+    let USER_ID = null; // ← acá se guarda el id del usuario que inició sesión
+let misVinculos = [];
+let misAlertasPendientes = [];
+
+    // =========================================================================
+// 1.1 GESTIÓN DE VÍNCULOS Y ALERTAS
+// =========================================================================
+
+// ─── CARGAR GRUPO DE CONFIANZA ──────────────────────────────────────────
+async function cargarGrupo() {
+  try {
+    const { data, error } = await sb
+      .from('codigos_vinculacion')
+      .select('id, adulto_id, cuidador_id, tipo_vinculo, compartir_mutuo, esta_compartiendo')
+      .or(`adulto_id.eq.${USER_ID},cuidador_id.eq.${USER_ID}`)
+      .eq('usada', true);
+
+    if (error) throw error;
+    misVinculos = data || [];
+    console.log(`✅ Grupo cargado: ${misVinculos.length} integrantes`);
+    return misVinculos;
+  } catch (err) {
+    console.error('❌ Error cargando grupo:', err);
+    return [];
+  }
+}
+
+
+// ─── OBTENER DESTINATARIOS DE ALERTAS ──────────────────────────────────
+function obtenerDestinatariosAlerta() {
+  const destinatarios = new Set();
+  
+  misVinculos.forEach(v => {
+    // Si soy el adulto → todos los cuidadores reciben alerta
+    if (v.adulto_id === USER_ID && v.cuidador_id) {
+      destinatarios.add(v.cuidador_id);
+    }
+    // Si soy cuidador y es mutuo → el adulto también recibe alertas
+    if (v.cuidador_id === USER_ID && v.compartir_mutuo && v.adulto_id) {
+      destinatarios.add(v.adulto_id);
+    }
+  });
+
+  return Array.from(destinatarios);
+}
+
+
+// ─── GUARDAR ALERTA IMPORTANTE CON ACUSE DE RECIBO ──────────────────────
+async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
+  try {
+    const destinatarios = obtenerDestinatariosAlerta();
+    if (destinatarios.length === 0) {
+      console.log('⚠️ No hay destinatarios para la alerta');
+      return;
+    }
+
+    // Crear una alerta por cada destinatario
+    for (const cuidador_id of destinatarios) {
+      const { data, error } = await sb
+        .from('alertas_importantes')
+        .insert({
+          usuario_id: USER_ID,
+          cuidador_id: cuidador_id,
+          tipo_alerta: tipo_alerta,
+          mensaje: mensaje,
+          lat: lat,
+          lon: lon,
+          estado: 'pendiente'
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      console.log(`✅ Alerta guardada para: ${cuidador_id.slice(0, 8)}...`);
+    }
+  } catch (err) {
+    console.error('❌ Error creando alerta:', err);
+  }
+}
+
         // Chequeo de vencimiento de Notificaciones Push
 (function chequearVencimientoPush() {
     const premiumFin = localStorage.getItem('cv_premium_fin'); // O 'rs_premium_fin' para Ruta
@@ -507,12 +611,16 @@
         // Si hay sesión real, limpiamos el ID viejo para que no vuelva a aparecer
         localStorage.removeItem('rs_uid');
     }
-    
+    // ✅ AHORA SÍ, YA TENEMOS EL USER_ID, CARGAMOS EL GRUPO
+cargarGrupo();
+
     let ES_USUARIO = localStorage.getItem('rs_es_usuario') === 'true';
     let sosActual = null; 
     let mostrandoUbicacionUsuario = false;
         let polylineRecorrido = null; // La línea azul del camino
     let marcadoresRecorrido = []; // Los marcadores de inicio/fin
+    
+
         
 // =========================================================================
     // FUNCIÓN PARA REGISTRAR ACTIVIDAD EN SUPABASE
@@ -1304,23 +1412,242 @@ const mensajePush =
     botonVoz.addEventListener('click', iniciarVoz);
     btnCompartir.addEventListener('click', compartirUbicacion);
     btnLlegueBien.addEventListener('click', llegueBien);
+    
+    // Función para calcular distancia entre dos coordenadas (en metros)
+function calcularDistancia(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // Radio de la Tierra en metros
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+// =====================================================
+// ✅ FUNCIÓN: VERIFICAR ZONA Y REGISTRAR EN geocercas_log
+// =====================================================
+async function verificarZonaYNotificar(lat, lon, zona, userId) {
+    try {
+        const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
+        const estaDentro = distancia <= zona.radio_metros;
+        
+        const claveEstado = `zona_${zona.id}_estado`;
+        const estadoAnterior = localStorage.getItem(claveEstado);
+        const estadoActual = estaDentro ? 'entrada' : 'salida';
+
+        // Solo actuar si CAMBIÓ el estado
+        if (estadoAnterior !== estadoActual) {
+            
+            // 1️⃣ REGISTRAR EN geocercas_log con TU estructura
+            await sb.from('geocercas_log').insert({
+                user_id: userId,
+                zona: zona.nombre,
+                evento: estadoActual,
+                lat: lat,
+                lon: lon,
+                confirmado: true,
+                lecturas_fuera: 0
+            });
+            
+            localStorage.setItem(claveEstado, estadoActual);
+
+            // 2️⃣ BUSCAR CONFIGURACIÓN DEL USUARIO
+            const { data: config } = await sb
+                .from('config_alertas')
+                .select('alertar_salida, alertar_entrada')
+                .eq('user_id', userId)
+                .maybeSingle();
+
+            // 3️⃣ ENVIAR PUSH SI CORRESPONDE
+            const debeAlertarSalida = config?.alertar_salida !== false;
+            const debeAlertarEntrada = config?.alertar_entrada !== false;
+
+            if (estadoActual === 'salida' && debeAlertarSalida) {
+                await enviarPush(zona.nombre, 'SALIÓ de', userId, lat, lon);
+            }
+            
+            if (estadoActual === 'entrada' && debeAlertarEntrada) {
+                await enviarPush(zona.nombre, 'ENTRÓ a', userId, lat, lon);
+            }
+        }
+    } catch (e) {
+        console.error('Error en verificarZonaYNotificar:', e);
+    }
+}
+
+// Función auxiliar para enviar el push
+async function enviarPush(nombreZona, accion, userId, lat, lon) {
+    try {
+        await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                from: userId,
+                lat: lat,
+                lon: lon,
+                tipo: 'zona_' + accion.includes('SALIÓ') ? 'salida' : 'entrada',
+                mensaje: `${accion} ${nombreZona}`
+            })
+        });
+        console.log(`✅ Push: ${accion} ${nombreZona}`);
+    } catch (e) {
+        console.error('❌ Error enviando push:', e);
+    }
+}
 
     window.addEventListener('load', () => {
-        inicializarMapa(); 
-        iniciarUbicacion(); 
-        subirUbicacionPeriodica(); 
-        setInterval(subirUbicacionPeriodica, 300000); 
-        iniciarAlertaEnVivo();
-        // 👇 AGREGÁ ESTA LÍNEA AQUÍ 👇
-        // Registrar "app_abierta" solo una vez por día (para no spamear el historial)
-        const hoy = new Date().toISOString().split('T')[0]; // Ej: "2026-11-07"
-        const ultimaApertura = localStorage.getItem('rs_ultima_apertura_registro');
+    inicializarMapa(); 
+    iniciarUbicacion(); 
+    subirUbicacionPeriodica(); 
+    setInterval(subirUbicacionPeriodica, 300000); 
+    iniciarAlertaEnVivo();
+    
+    // Registrar "app_abierta" solo una vez por día
+    const hoy = new Date().toISOString().split('T')[0];
+    const ultimaApertura = localStorage.getItem('rs_ultima_apertura_registro');
+    
+    if (ultimaApertura !== hoy) {
+        registrarActividad('app_abierta');
+        localStorage.setItem('rs_ultima_apertura_registro', hoy);
+    }
+
+    // =============================================
+    // ✅ NUEVO: COMPROBACIÓN AUTOMÁTICA DE GEOFENCING
+    // =============================================
+    setTimeout(async function() {
+        if (!navigator.geolocation) return;
+
+        try {
+            const pos = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                    enableHighAccuracy: true, 
+                    timeout: 10000 
+                });
+            });
+
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+
+            // Buscar zonas seguras del usuario
+            const { data: zonas, error } = await sb
+                .from('zonas_seguras')
+                .select('id, nombre, lat, lon, radio_metros, user_id')
+                .eq('user_id', USER_ID);
+
+            if (error || !zonas || zonas.length === 0) return;
+
+      // Calcular distancia a cada zona
+for (const zona of zonas) {
+    const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
+    const estaDentro = distancia <= zona.radio_metros;
+    const estadoClave = `zona_${zona.id}_estado`;
+    const estadoAnterior = localStorage.getItem(estadoClave) || 'desconocido';
+    const estadoActual = estaDentro ? 'entrada' : 'salida';
+
+    // Solo actuamos si el estado CAMBIÓ
+    if (estadoAnterior !== estadoActual) {
         
-        if (ultimaApertura !== hoy) {
-            registrarActividad('app_abierta');
-            localStorage.setItem('rs_ultima_apertura_registro', hoy);
+        // 1️⃣ Guardamos el nuevo estado
+        localStorage.setItem(estadoClave, estadoActual);
+
+        // 2️⃣ Armamos el mensaje
+        const accion = estaDentro ? `Entró a ${zona.nombre}` : `Salió de ${zona.nombre}`;
+
+        // 3️⃣ Guardamos en geocercas_log con TU estructura
+        await sb.from('geocercas_log').insert({
+            user_id: USER_ID,
+            zona: zona.nombre,
+            evento: estadoActual,
+            lat: lat,
+            lon: lon,
+            confirmado: true,
+            lecturas_fuera: 0
+        });
+
+        // 4️⃣ Enviamos el push según la configuración del usuario
+        const { data: config } = await sb
+            .from('config_alertas')
+            .select('alertar_salida, alertar_entrada')
+            .eq('user_id', USER_ID)
+            .maybeSingle();
+
+        // ⭐ Por defecto (si no hay config) NO manda nada hasta que el usuario lo active
+        const avisarSalida = config?.alertar_salida === true;
+        const avisarEntrada = config?.alertar_entrada === true;
+
+        if (estadoActual === 'salida' && avisarSalida) {
+            await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    from: USER_ID,
+                    lat: lat,
+                    lon: lon,
+                    tipo: 'zona_salida',
+                    mensaje: accion
+                })
+            });
+            console.log('✅ Push SALIDA enviado');
         }
-    });
+
+        if (estadoActual === 'entrada' && avisarEntrada) {
+            await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    from: USER_ID,
+                    lat: lat,
+                    lon: lon,
+                    tipo: 'zona_entrada',
+                    mensaje: accion
+                })
+            });
+            console.log('✅ Push ENTRADA enviado');
+        }
+    }
+}
+
+
+        } catch (e) {
+            console.log('[Geofencing automático] No se pudo obtener ubicación al abrir:', e.message);
+        }
+    }, 3000); // Esperamos 3 segundos para que cargue todo primero
+});
+// Cargar configuración al abrir la pantalla
+async function cargarConfiguracion() {
+  const { data: config } = await sb
+    .from('config_alertas')
+    .select('alertar_salida, alertar_entrada')
+    .eq('user_id', USER_ID)
+    .maybeSingle();
+
+  // Si no hay registro, usa los valores por defecto (false)
+  document.getElementById('switch-salida').checked = config?.alertar_salida || false;
+  document.getElementById('switch-entrada').checked = config?.alertar_entrada || false;
+}
+
+// Guardar configuración al presionar el botón
+document.getElementById('btn-guardar-config').addEventListener('click', async () => {
+  const alertarSalida = document.getElementById('switch-salida').checked;
+  const alertarEntrada = document.getElementById('switch-entrada').checked;
+
+  await sb
+    .from('config_alertas')
+    .upsert({
+      user_id: USER_ID,
+      alertar_salida: alertarSalida,
+      alertar_entrada: alertarEntrada
+    }, { onConflict: 'user_id' });
+
+  alert('✅ Configuración guardada correctamente');
+});
+
+// Cargar al iniciar
+cargarConfiguracion();
+
 
     let deferredPrompt;
     const btnInstalarManual = document.getElementById('btnInstalarManual');
@@ -1331,6 +1658,7 @@ const mensajePush =
             else { alert("La app ya está instalada o tu navegador no permite instalarla desde aquí."); }
         });
     }
+    
 
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => { 
