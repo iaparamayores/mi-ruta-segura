@@ -687,79 +687,95 @@ let marcadoresRecorrido = []; // Los marcadores de inicio/fin
         return R * c; // Distancia en metros
     }
         
-// =========================================================================
-    // VERIFICAR SI EL USUARIO SALIÓ/ENTRÓ DE UNA ZONA SEGURA (CON ALERTAS INTELIGENTES + PUSH)
+
     // =========================================================================
-    async function verificarZonasSeguras(lat, lon) {
-        try {
-            // 1. Buscar todas las zonas del usuario
-            const { data: zonas, error } = await sb
-                .from('zonas_seguras')
-                .select('id, nombre, lat, lon, radio_metros')
-                .eq('user_id', USER_ID);
+// VERIFICAR SI EL USUARIO SALIÓ/ENTRÓ DE UNA ZONA SEGURA (CONFIGURABLE POR ZONA)
+// =========================================================================
+async function verificarZonasSeguras(lat, lon) {
+    try {
+        // 1. Buscar todas las zonas del usuario
+        const { data: zonas, error } = await sb
+            .from('zonas_seguras')
+            .select('id, nombre, lat, lon, radio_metros, alerta_nocturna_activada, hora_inicio_noche, hora_fin_noche')
+            .eq('user_id', USER_ID);
 
-            if (error || !zonas || zonas.length === 0) return;
+        if (error || !zonas || zonas.length === 0) return;
 
-            // 2. Verificar cada zona
-            for (const zona of zonas) {
-                const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
-                const estaDentro = distancia <= zona.radio_metros;
-                
-                // Clave única para evitar spamear
-                const claveEstado = `zona_${zona.id}_estado`;
-                const estadoAnterior = localStorage.getItem(claveEstado);
-                const estadoActual = estaDentro ? 'dentro' : 'fuera';
+        // 2. Verificar cada zona
+        for (const zona of zonas) {
+            const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
+            const estaDentro = distancia <= zona.radio_metros;
+            
+            // Clave única para evitar spamear
+            const claveEstado = `zona_${zona.id}_estado`;
+            const estadoAnterior = localStorage.getItem(claveEstado);
+            const estadoActual = estaDentro ? 'dentro' : 'fuera';
 
-                // 3. Si cambió el estado, registrar la actividad
-                if (estadoAnterior !== estadoActual) {
-                    let accion = '';
-                    const horaActual = new Date().getHours();
-                    let esAlertaCritica = false;
-                    
-                    if (estaDentro) {
-                        accion = `Entró a ${zona.nombre}`;
+            // 3. Si cambió el estado, registrar la actividad
+            if (estadoAnterior !== estadoActual) {
+                let accion = '';
+                let esAlertaCritica = false;
+                const horaActual = new Date().getHours();
+
+                if (estaDentro) {
+                    accion = `Entró a ${zona.nombre}`;
+                } else {
+                    // 🎯 AHORA LO DECIDE LA ZONA
+                    const inicioNoche = zona.hora_inicio_noche || 22;
+                    const finNoche = zona.hora_fin_noche || 6;
+                    const zonaTieneNocturna = zona.alerta_nocturna_activada === true;
+                    const esDeNoche = horaActual >= inicioNoche || horaActual < finNoche;
+
+                    if (zonaTieneNocturna && esDeNoche) {
+                        accion = `🚨 SALIDA NOCTURNA de ${zona.nombre}`;
+                        esAlertaCritica = true;
                     } else {
-                        // SALIDA: verificar si es nocturna (22:00 - 06:00)
-                        if (horaActual >= 22 || horaActual < 6) {
-                            accion = `🚨 SALIDA NOCTURNA de ${zona.nombre}`;
-                            esAlertaCritica = true;
-                            console.warn('⚠️ Alerta nocturna detectada:', horaActual);
-                        } else {
-                            accion = `Salió de ${zona.nombre}`;
-                        }
+                        accion = `Salió de ${zona.nombre}`;
+                        esAlertaCritica = false;
                     }
-                    
-                    // Registrar en el historial
-                    await registrarActividad(accion);
-                    localStorage.setItem(claveEstado, estadoActual);
-                    
-                    // 4. Si es alerta crítica, enviar Push Notification al Cuidador
-                    if (esAlertaCritica) {
-                        try {
-                            await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ 
-                                    from: USER_ID, 
-                                    lat: lat, 
-                                    lon: lon,
-                                    tipo: 'alerta_nocturna',
-                                    mensaje: accion
-                                })
-                            });
-                            console.log('✅ Push de alerta nocturna enviado');
-                        } catch (e) {
-                            console.error('❌ Error enviando push nocturno:', e);
-                        }
-                    }
-                    
-                    console.log(`🏡 ${accion} (distancia: ${Math.round(distancia)}m, hora: ${horaActual})`);
                 }
+
+                // Registrar en el historial
+                await registrarActividad(accion);
+                localStorage.setItem(claveEstado, estadoActual);
+
+                // 🚨 GUARDAMOS LA ALERTA
+                if (!estaDentro) {
+                    if (esAlertaCritica) {
+                        await crearAlerta('alerta_nocturna', accion, lat, lon);
+                    } else {
+                        await crearAlerta('salida_geocerca', accion, lat, lon);
+                    }
+                }
+
+                // 🌙 Intentamos Push solo si es crítica
+                if (esAlertaCritica) {
+                    try {
+                        await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ 
+                                from: USER_ID, 
+                                lat: lat, 
+                                lon: lon,
+                                tipo: 'alerta_nocturna',
+                                mensaje: accion
+                            })
+                        });
+                        console.log('✅ Push de alerta nocturna solicitado');
+                    } catch (e) {
+                        console.log('ℹ️ Push no disponible en este entorno');
+                    }
+                }
+
+                console.log(`🏡 ${accion} (distancia: ${Math.round(distancia)}m, hora: ${horaActual})`);
             }
-        } catch (e) {
-            console.error('Error verificando zonas:', e);
         }
+    } catch (e) {
+        console.error('Error verificando zonas:', e);
     }
+}
+
         // =========================================================================
     // DETECTAR INACTIVIDAD PROLONGADA DURANTE EL DÍA (08:00 - 20:00) CON PUSH
     // =========================================================================
