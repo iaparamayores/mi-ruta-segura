@@ -471,7 +471,7 @@
         </div>
     </div>
     
-    <script>
+   <script>
     // =========================================================================
     // 1. CONFIGURACIÓN Y VARIABLES GLOBALES
     // =========================================================================
@@ -487,16 +487,21 @@
             return v.toString(16);
         });
     }
-    
+  
 let misVinculos = [];
 let misAlertasPendientes = [];
 
-    // =========================================================================
+ // =========================================================================
 // 1.1 GESTIÓN DE VÍNCULOS Y ALERTAS
 // =========================================================================
 
 // ─── CARGAR GRUPO DE CONFIANZA ──────────────────────────────────────────
 async function cargarGrupo() {
+  if (!USER_ID) {
+    console.log('ℹ️ USER_ID aún no disponible, no se carga el grupo');
+    misVinculos = [];
+    return [];
+  }
   try {
     const { data, error } = await sb
       .from('codigos_vinculacion')
@@ -510,6 +515,7 @@ async function cargarGrupo() {
     return misVinculos;
   } catch (err) {
     console.error('❌ Error cargando grupo:', err);
+    misVinculos = [];
     return [];
   }
 }
@@ -517,14 +523,14 @@ async function cargarGrupo() {
 
 // ─── OBTENER DESTINATARIOS DE ALERTAS ──────────────────────────────────
 function obtenerDestinatariosAlerta() {
+  if (!USER_ID || misVinculos.length === 0) return [];
+  
   const destinatarios = new Set();
   
   misVinculos.forEach(v => {
-    // Si soy el adulto → todos los cuidadores reciben alerta
     if (v.adulto_id === USER_ID && v.cuidador_id) {
       destinatarios.add(v.cuidador_id);
     }
-    // Si soy cuidador y es mutuo → el adulto también recibe alertas
     if (v.cuidador_id === USER_ID && v.compartir_mutuo && v.adulto_id) {
       destinatarios.add(v.adulto_id);
     }
@@ -536,14 +542,18 @@ function obtenerDestinatariosAlerta() {
 
 // ─── GUARDAR ALERTA IMPORTANTE CON ACUSE DE RECIBO ──────────────────────
 async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
+  if (!USER_ID) {
+    console.log('⚠️ USER_ID no definido, no se crea alerta');
+    return;
+  }
+  
   try {
     const destinatarios = obtenerDestinatariosAlerta();
     if (destinatarios.length === 0) {
-      console.log('⚠️ No hay destinatarios para la alerta');
+      console.log('⚠️ No hay destinatarios vinculados para esta alerta');
       return;
     }
 
-    // Crear una alerta por cada destinatario
     for (const cuidador_id of destinatarios) {
       const { data, error } = await sb
         .from('alertas_importantes')
@@ -560,12 +570,13 @@ async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
         .single();
 
       if (error) throw error;
-      console.log(`✅ Alerta guardada para: ${cuidador_id.slice(0, 8)}...`);
+      console.log(`✅ Alerta pendiente para: ${cuidador_id.slice(0, 8)}...`);
     }
   } catch (err) {
-    console.error('❌ Error creando alerta:', err);
+    console.error('❌ Error creando alerta:', err.message || err);
   }
 }
+
 
         // Chequeo de vencimiento de Notificaciones Push
 (function chequearVencimientoPush() {
@@ -582,44 +593,30 @@ async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
     }
 })();
     
-    // =========================================================================
-    // IDENTIDAD UNIFICADA: Ruta lee la sesión de Supabase compartida con Círculo
-    // =========================================================================
-    function leerIdSesionSupabase() {
-        try {
-            // La sesión de Supabase se guarda en localStorage con clave sb-{ref}-auth-token
-            const ref = SUPABASE_URL.split('//')[1].split('.')[0];
-            const clave = 'sb-' + ref + '-auth-token';
-            const raw = localStorage.getItem(clave);
-            if (!raw) return null;
-            const obj = JSON.parse(raw);
-            // Puede venir en currentSession.user.id o directo user.id
-            const id = obj?.currentSession?.user?.id || obj?.user?.id || null;
-            return esUuid(id) ? id : null;
-        } catch (e) { return null; }
-    }
-
     // 1) Primero intentamos el ID REAL de la sesión compartida (el de Círculo)
-    let USER_ID = leerIdSesionSupabase();
+let USER_ID = leerIdSesionSupabase();
 
-    // 2) Si no hay sesión (el adulto no se logueó en Círculo), usamos el temporal
-    if (!USER_ID) {
-        let temporal = localStorage.getItem('rs_uid');
-        if (!esUuid(temporal)) { temporal = nuevoUuid(); localStorage.setItem('rs_uid', temporal); }
-        USER_ID = temporal;
-    } else {
-        // Si hay sesión real, limpiamos el ID viejo para que no vuelva a aparecer
-        localStorage.removeItem('rs_uid');
-    }
-    // ✅ AHORA SÍ, YA TENEMOS EL USER_ID, CARGAMOS EL GRUPO
-cargarGrupo();
+// 2) Si no hay sesión (el adulto no se logueó en Círculo), usamos el temporal
+if (!USER_ID) {
+    let temporal = localStorage.getItem('rs_uid');
+    if (!esUuid(temporal)) { temporal = nuevoUuid(); localStorage.setItem('rs_uid', temporal); }
+    USER_ID = temporal;
+} else {
+    // Si hay sesión real, limpiamos el ID viejo para que no vuelva a aparecer
+    localStorage.removeItem('rs_uid');
+}
 
-    let ES_USUARIO = localStorage.getItem('rs_es_usuario') === 'true';
-    let sosActual = null; 
-    let mostrandoUbicacionUsuario = false;
-        let polylineRecorrido = null; // La línea azul del camino
-    let marcadoresRecorrido = []; // Los marcadores de inicio/fin
-    
+// ✅ AHORA SÍ, YA TENEMOS EL USER_ID, CARGAMOS EL GRUPO
+(async () => {
+  await cargarGrupo();
+})();
+
+let ES_USUARIO = localStorage.getItem('rs_es_usuario') === 'true';
+let sosActual = null; 
+let mostrandoUbicacionUsuario = false;
+let polylineRecorrido = null; // La línea azul del camino
+let marcadoresRecorrido = []; // Los marcadores de inicio/fin
+
 
         
 // =========================================================================
