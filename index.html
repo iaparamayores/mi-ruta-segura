@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ruta Segura</title>
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#075447">
@@ -134,13 +134,33 @@
   .btn-principal-dato { background:var(--cv-mint); color:var(--cv-teal-deep); }
   #cartelSOS { animation:latidoFondoSuave .9s ease-in-out infinite; }
   @keyframes latidoFondoSuave { 0%,100% { background:rgba(167,42,42,.96); } 50% { background:rgba(213,75,75,.98); } }
-  @media (max-width:620px) {
+ @media (max-width:620px) {
     .contenedor { padding:10px 12px; }
     .fila-superior { border-radius:17px; padding:10px; }
     .nombre-app { font-size:20px; }
     #mapa { min-height:260px; border-radius:17px; }
     .boton-accion-cuadrado { min-height:68px; }
-  }
+
+    /* ✅ AGREGAMOS ESTAS LÍNEAS NUEVAS */
+    .boton-accion-cuadrado {
+        font-size: 14px;
+        padding: 10px 6px;
+    }
+    #contenedorBotones {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+}
+
+/* 📱 Para celulares MUY chicos */
+@media (max-width: 360px) {
+    .boton-accion-cuadrado {
+        font-size: 12px;
+        min-height: 60px;
+    }
+}
+
 </style>
 
 
@@ -1329,11 +1349,43 @@ const mensajePush =
         cajaMensaje.textContent = "Abriendo WhatsApp...";
     }
 
-    function llegueBien() {
-        if (!miUbicacion) { cajaMensaje.textContent = "No tengo ubicación aún"; return; }
-        window.open('https://wa.me/?text=' + encodeURIComponent('Hola! Llegué bien a casa. Mi ubicación: https://maps.google.com/?q=' + miUbicacion.latitude + ',' + miUbicacion.longitude), '_blank');
-        cajaMensaje.textContent = "Abriendo WhatsApp...";
+    async function llegueBien() {
+    if (!miUbicacion) { 
+        cajaMensaje.textContent = "No tengo ubicación aún"; 
+        return; 
     }
+
+    const mensajeWhatsapp = `Hola! Llegué bien a casa. Mi ubicación: https://maps.google.com/?q=${miUbicacion.latitude},${miUbicacion.longitude}`;
+    const mensajeApp = '✅ Llegué bien a destino';
+    const ahora = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+    
+    // 1. 📱 Abrir WhatsApp como ya hacía
+    window.open('https://wa.me/?text=' + encodeURIComponent(mensajeWhatsapp), '_blank');
+    cajaMensaje.textContent = "Abriendo WhatsApp...";
+    
+    // 2. 📜 Registrar en el historial de actividad de Orbial
+    await registrarActividad(`${mensajeApp} — ${ahora}`);
+    
+    // 3. 👨‍👩‍👧‍👦 Enviar aviso dentro de la app a todos los vinculados
+    const destinatarios = obtenerDestinatariosAlerta();
+    if (destinatarios.length > 0) {
+        for (const cuidador_id of destinatarios) {
+            await sb.from('alertas_importantes').insert({
+                usuario_id: USER_ID,
+                cuidador_id: cuidador_id,
+                tipo_alerta: 'llegada_segura',
+                mensaje: mensajeApp,
+                lat: miUbicacion.latitude,
+                lon: miUbicacion.longitude,
+                estado: 'leida'
+            });
+        }
+        console.log('✅ "Llegué bien" guardado y enviado al círculo dentro de la app');
+    } else {
+        console.log('ℹ️ No hay contactos vinculados para avisar dentro de la app');
+    }
+}
+
 
     async function toggleLinterna() {
         try {
