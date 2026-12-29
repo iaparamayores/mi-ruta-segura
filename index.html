@@ -487,7 +487,17 @@
             return v.toString(16);
         });
     }
-  
+  function leerIdSesionSupabase() {
+    try {
+        const ref = SUPABASE_URL.split('//')[1].split('.')[0];
+        const clave = 'sb-' + ref + '-auth-token';
+        const raw = localStorage.getItem(clave);
+        if (!raw) return null;
+        const obj = JSON.parse(raw);
+        const id = obj?.currentSession?.user?.id || obj?.user?.id || null;
+        return esUuid(id) ? id : null;
+    } catch (e) { return null; }
+}
 let misVinculos = [];
 let misAlertasPendientes = [];
 
@@ -1408,7 +1418,7 @@ const mensajePush =
 
     botonVoz.addEventListener('click', iniciarVoz);
     btnCompartir.addEventListener('click', compartirUbicacion);
-    btnLlegueBien.addEventListener('click', llegueBien);
+    btnLlegueBien. addEventListener('click', llegueBien);
     
     // Función para calcular distancia entre dos coordenadas (en metros)
 function calcularDistancia(lat1, lon1, lat2, lon2) {
