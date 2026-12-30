@@ -608,6 +608,95 @@ async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
 }
 
 
+// =========================================================================
+// PREFERENCIAS DE NOTIFICACIONES — Obtener configuración de un usuario
+// =========================================================================
+async function obtenerPreferenciasNotificaciones(usuarioId) {
+  try {
+    const { data, error } = await sb
+      .from('preferencias_notificaciones')
+      .select('*')
+      .eq('user_id', usuarioId)
+      .single();
+    
+    if (error || !data) {
+      return {
+        push_salida_nocturna: true,
+        push_entrada_salida_normal: false,
+        push_llegue_bien: false
+      };
+    }
+    return data;
+  } catch (err) {
+    console.error('❌ Error obteniendo preferencias:', err);
+    return {
+      push_salida_nocturna: true,
+      push_entrada_salida_normal: false,
+      push_llegue_bien: false
+    };
+  }
+}
+
+// =========================================================================
+// GUARDAR PREFERENCIAS — Actualizar configuración del usuario actual
+// =========================================================================
+async function guardarPreferenciasNotificaciones(preferencias) {
+  try {
+    const { data: existente } = await sb
+      .from('preferencias_notificaciones')
+      .select('id')
+      .eq('user_id', USER_ID)
+      .maybeSingle();
+
+    if (existente) {
+      const { error } = await sb
+        .from('preferencias_notificaciones')
+        .update({
+          ...preferencias,
+          actualizado_en: new Date().toISOString()
+        })
+        .eq('user_id', USER_ID);
+      
+      if (error) throw error;
+    } else {
+      const { error } = await sb
+        .from('preferencias_notificaciones')
+        .insert({
+          user_id: USER_ID,
+          ...preferencias
+        });
+      
+      if (error) throw error;
+    }
+    
+    console.log('✅ Preferencias guardadas');
+    return true;
+  } catch (err) {
+    console.error('❌ Error guardando preferencias:', err);
+    return false;
+  }
+}
+
+// =========================================================================
+// ¿ENVIAR PUSH? — Decide si notificar según tipo y preferencias
+// =========================================================================
+async function debeEnviarPush(tipoAlerta, destinatarioId) {
+  if (tipoAlerta === 'sos') return true;
+
+  const prefs = await obtenerPreferenciasNotificaciones(destinatarioId);
+  
+  switch (tipoAlerta) {
+    case 'alerta_nocturna':
+      return prefs.push_salida_nocturna !== false;
+    case 'salida_geocerca':
+      return prefs.push_entrada_salida_normal === true;
+    case 'llegada_segura':
+      return prefs.push_llegue_bien === true;
+    default:
+      return false;
+  }
+}
+
         // Chequeo de vencimiento de Notificaciones Push
 (function chequearVencimientoPush() {
     const premiumFin = localStorage.getItem('cv_premium_fin'); // O 'rs_premium_fin' para Ruta
