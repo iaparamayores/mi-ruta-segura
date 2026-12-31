@@ -307,6 +307,7 @@
         <button id="btnGenerarCodigo" style="width:100%;padding:14px;font-size:18px;margin:6px 0;background:#059669;color:#fff;border:none;border-radius:12px;font-weight:bold;"> Generar código para mi Cuidador</button>
         <button id="btnResetRol" style="width:100%;padding:12px;font-size:16px;margin:10px 0;background:#9ca3af;color:#fff;border:none;border-radius:10px;font-weight:bold;"> Resetear rol (solo pruebas)</button>
         <button id="btnAbrirConfiguracion">⚙️ Configuración de notificaciones</button>
+        <button id="btnAbrirAlertasPendientes">🚨 Ver alertas pendientes</button>
 
         
         <!-- Botón Premium: solo visible para Cuidadores con suscripción activa -->
@@ -409,6 +410,7 @@
             </button>
             </div>
     </div>
+    
     <!-- ──────────────────────────────────────────────
      PANTALLA: CONFIGURACIÓN DE NOTIFICACIONES
      ────────────────────────────────────────────── -->
@@ -438,6 +440,22 @@
     Cerrar
   </button>
 </div>
+
+<!-- ──────────────────────────────────────────────
+     PANTALLA: ALERTAS PENDIENTES (ACUSE DE RECIBO)
+     ────────────────────────────────────────────── -->
+<div id="pantallaAlertasPendientes" style="display:none; padding:20px;">
+  <h3>🚨 Alertas pendientes</h3>
+
+  <div id="listaAlertasPendientes" style="display:flex; flex-direction:column; gap:12px; margin:20px 0;">
+    <p style="text-align:center; color:#666;">Cargando alertas...</p>
+  </div>
+
+  <button id="btnCerrarAlertasPendientes" style="width:100%; padding:12px; border:none; border-radius:8px; font-size:16px;">
+    Cerrar
+  </button>
+</div>
+
 
             <!-- Modal de Historial de Actividad -->
     <div id="modalHistorial" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:20px;">
@@ -659,6 +677,91 @@ async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
     console.error('❌ Error creando alerta:', err.message || err);
   }
 }
+// ─── CARGAR ALERTAS PENDIENTES DEL USUARIO ACTUAL ───────────────────────
+async function cargarAlertasPendientes() {
+  const contenedor = document.getElementById('listaAlertasPendientes');
+
+  try {
+    const { data, error } = await sb
+      .from('alertas_importantes')
+      .select('*, usuario:usuario_id(*)')
+      .eq('cuidador_id', USER_ID)
+      .eq('estado', 'pendiente')
+      .order('creado_en', { ascending: false });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      contenedor.innerHTML = '<p style="text-align:center; color:#666;">No hay alertas pendientes ✅</p>';
+      return;
+    }
+
+    contenedor.innerHTML = '';
+
+    data.forEach(alerta => {
+      const tarjeta = document.createElement('div');
+      tarjeta.style.padding = '16px';
+      tarjeta.style.borderRadius = '12px';
+      tarjeta.style.background = '#fff1f1';
+      tarjeta.style.border = '1px solid #fecaca';
+      tarjeta.style.cursor = 'pointer';
+
+      tarjeta.innerHTML = `
+        <strong>${alerta.mensaje}</strong>
+        <p style="font-size:14px; margin:6px 0;">Lat: ${alerta.lat} | Lon: ${alerta.lon}</p>
+        <p style="font-size:13px; color:#666;">Tocar para marcar como leída</p>
+      `;
+
+      // Al tocar la alerta, la marcamos como leída
+      tarjeta.addEventListener('click', async () => {
+        await marcarAlertaComoLeida(alerta.id);
+        cargarAlertasPendientes();
+      });
+
+      contenedor.appendChild(tarjeta);
+    });
+
+  } catch (err) {
+    console.error('❌ Error cargando alertas pendientes:', err);
+    contenedor.innerHTML = '<p style="text-align:center; color:red;">Error al cargar alertas</p>';
+  }
+}
+
+// ─── MARCAR ALERTA COMO LEÍDA (ACUSE DE RECIBO) ───────────────────────
+async function marcarAlertaComoLeida(alertaId) {
+  try {
+    const { error } = await sb
+      .from('alertas_importantes')
+      .update({
+        estado: 'leida',
+        confirmado_en: new Date().toISOString(),
+        confirmado_por: USER_ID
+      })
+      .eq('id', alertaId);
+
+    if (error) throw error;
+    console.log('✅ Alerta marcada como leída');
+  } catch (err) {
+    console.error('❌ Error al confirmar alerta:', err);
+  }
+}
+
+// ─── EVENTOS PARA ABRIR Y CERRAR LA PANTALLA ───────────────────────────────
+document.addEventListener('DOMContentLoaded', function(){
+
+  // Abrir pantalla de alertas pendientes
+  document.getElementById('btnAbrirAlertasPendientes')?.addEventListener('click', function(){
+    document.getElementById('pantallaAlertasPendientes').style.display = 'block';
+    cargarAlertasPendientes();
+  });
+
+  // Cerrar pantalla
+  document.getElementById('btnCerrarAlertasPendientes')?.addEventListener('click', function(){
+    document.getElementById('pantallaAlertasPendientes').style.display = 'none';
+  });
+
+});
+
 
 // =========================================================================
 // PREFERENCIAS DE NOTIFICACIONES — Obtener configuración de un usuario
