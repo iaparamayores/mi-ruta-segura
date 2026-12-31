@@ -306,6 +306,8 @@
         <button id="btnAvisos" style="display:none; width:100%;padding:14px;font-size:18px;margin:6px 0;background:#6a1b9a;color:#fff;border:none;border-radius:12px;font-weight:bold;"> Activar avisos (suena con el celu cerrado)</button>
         <button id="btnGenerarCodigo" style="width:100%;padding:14px;font-size:18px;margin:6px 0;background:#059669;color:#fff;border:none;border-radius:12px;font-weight:bold;"> Generar código para mi Cuidador</button>
         <button id="btnResetRol" style="width:100%;padding:12px;font-size:16px;margin:10px 0;background:#9ca3af;color:#fff;border:none;border-radius:10px;font-weight:bold;"> Resetear rol (solo pruebas)</button>
+        <button id="btnAbrirConfiguracion">⚙️ Configuración de notificaciones</button>
+
         
         <!-- Botón Premium: solo visible para Cuidadores con suscripción activa -->
         <button id="btnVerUbicacionUsuario" style="display:none; width:100%; padding:14px; font-size:18px; margin:6px 0; background:#7c3aed; color:#fff; border:none; border-radius:12px; font-weight:bold;"> Ver ubicación del Usuario</button>
@@ -407,6 +409,36 @@
             </button>
             </div>
     </div>
+    <!-- ──────────────────────────────────────────────
+     PANTALLA: CONFIGURACIÓN DE NOTIFICACIONES
+     ────────────────────────────────────────────── -->
+<div id="pantallaConfiguracionNotificaciones" style="display:none; padding:20px;">
+  <h3>🔔 Mis notificaciones</h3>
+
+  <label style="display:block; margin:15px 0; font-size:16px;">
+    <input type="checkbox" id="pushNocturno" />
+    Recibir aviso de salida nocturna
+  </label>
+
+  <label style="display:block; margin:15px 0; font-size:16px;">
+    <input type="checkbox" id="pushEntradaSalida" />
+    Recibir aviso cada vez que alguien entre o salga de una zona
+  </label>
+
+  <label style="display:block; margin:15px 0; font-size:16px;">
+    <input type="checkbox" id="pushLlegueBien" />
+    Recibir aviso cuando alguien avise que llegó bien
+  </label>
+
+  <p style="color:#666; font-size:14px; margin:25px 0;">
+    🚨 SOS siempre estará activado y no se puede desactivar.
+  </p>
+
+  <button id="btnCerrarConfiguracion" style="width:100%; padding:12px; border:none; border-radius:8px; font-size:16px;">
+    Cerrar
+  </button>
+</div>
+
             <!-- Modal de Historial de Actividad -->
     <div id="modalHistorial" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:20px;">
         <div style="background:white; border-radius:16px; padding:25px; max-width:400px; width:100%; max-height:80vh; overflow-y:auto; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
@@ -566,7 +598,8 @@ function obtenerDestinatariosAlerta() {
     }
   });
 
-  return Array.from(destinatarios);
+  // ✅ NUEVA LÍNEA: EXCLUIMOS AL PROPIO USUARIO
+  return Array.from(destinatarios).filter(id => id !== USER_ID);
 }
 
 
@@ -584,29 +617,48 @@ async function crearAlerta(tipo_alerta, mensaje, lat, lon) {
       return;
     }
 
-    for (const cuidador_id of destinatarios) {
-      const { data, error } = await sb
-        .from('alertas_importantes')
-        .insert({
-          usuario_id: USER_ID,
-          cuidador_id: cuidador_id,
-          tipo_alerta: tipo_alerta,
-          mensaje: mensaje,
-          lat: lat,
-          lon: lon,
-          estado: 'pendiente'
-        })
-        .select()
-        .single();
+    // ✅ UN SOLO BUCLE, EL NUEVO, QUE HACE TODO: GUARDA + CONSULTA PUSH
+    for (const destinatario_id of destinatarios) {
 
-      if (error) throw error;
-      console.log(`✅ Alerta pendiente para: ${cuidador_id.slice(0, 8)}...`);
+        // PRIMERO: SIEMPRE GUARDAMOS LA ALERTA EN LA BASE
+        await sb.from('alertas_importantes').insert({
+            usuario_id: USER_ID,
+            cuidador_id: destinatario_id,
+            tipo_alerta: tipo_alerta,
+            mensaje: mensaje,
+            lat: lat,
+            lon: lon,
+            estado: 'pendiente'
+        });
+
+        // AHORA CONSULTAMOS SI QUIERE RECIBIR EL PUSH
+        const enviarPush = await debeEnviarPush(tipo_alerta, destinatario_id);
+
+        if (enviarPush) {
+            try {
+                await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        from: USER_ID,
+                        to: destinatario_id,
+                        tipo: tipo_alerta,
+                        mensaje: mensaje,
+                        lat: lat,
+                        lon: lon
+                    })
+                });
+                console.log('✅ Push enviado');
+            } catch (e) {
+                console.log('ℹ️ Push no disponible:', e.message);
+            }
+        }
     }
+
   } catch (err) {
     console.error('❌ Error creando alerta:', err.message || err);
   }
 }
-
 
 // =========================================================================
 // PREFERENCIAS DE NOTIFICACIONES — Obtener configuración de un usuario
@@ -696,6 +748,47 @@ async function debeEnviarPush(tipoAlerta, destinatarioId) {
       return false;
   }
 }
+// ─── CARGAR LAS PREFERENCIAS AL ABRIR LA PANTALLA ───────────────────────
+async function cargarConfiguracionNotificaciones() {
+  const prefs = await obtenerPreferenciasNotificaciones(USER_ID);
+
+  document.getElementById('pushNocturno').checked = prefs.push_salida_nocturna !== false;
+  document.getElementById('pushEntradaSalida').checked = prefs.push_entrada_salida_normal === true;
+  document.getElementById('pushLlegueBien').checked = prefs.push_llegue_bien === true;
+}
+
+// ─── GUARDAR CUANDO EL USUARIO CAMBIE UNA CASILLA ───────────────────────
+async function guardarConfiguracionNotificaciones() {
+  const preferencias = {
+    push_salida_nocturna: document.getElementById('pushNocturno').checked,
+    push_entrada_salida_normal: document.getElementById('pushEntradaSalida').checked,
+    push_llegue_bien: document.getElementById('pushLlegueBien').checked
+  };
+
+  await guardarPreferenciasNotificaciones(preferencias);
+}
+
+// ─── EVENTOS PARA ABRIR, CERRAR Y GUARDAR ───────────────────────────────
+document.addEventListener('DOMContentLoaded', function(){
+
+  // Abrir pantalla de configuración
+  document.getElementById('btnAbrirConfiguracion')?.addEventListener('click', function(){
+    document.getElementById('pantallaConfiguracionNotificaciones').style.display = 'block';
+    cargarConfiguracionNotificaciones();
+  });
+
+  // Cerrar pantalla
+  document.getElementById('btnCerrarConfiguracion')?.addEventListener('click', function(){
+    document.getElementById('pantallaConfiguracionNotificaciones').style.display = 'none';
+  });
+
+  // Guardar automáticamente cuando se cambie cualquier checkbox
+  ['pushNocturno', 'pushEntradaSalida', 'pushLlegueBien'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', guardarConfiguracionNotificaciones);
+  });
+
+});
+
 
         // Chequeo de vencimiento de Notificaciones Push
 (function chequearVencimientoPush() {
