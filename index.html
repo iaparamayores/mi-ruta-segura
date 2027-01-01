@@ -2658,20 +2658,25 @@ if (vieja) {
                     const usuarioVinculadoId = data.adulto_id;
 
                     // Actualizamos la fila del cuidador actual para guardar a quién cuida
-                    const { error: updateError } = await sb.from('push_subs')
-                        .update({ usuario_vinculado_id: usuarioVinculadoId })
-                        .eq('user_id', USER_ID);
+// 🟢 ESTO ES LO QUE QUEDA:
+const { error: updateError } = await sb.from('codigos_vinculacion')
+    .update({
+        cuidador_id: USER_ID,
+        usada: true
+    })
+    .eq('id', data.id);
 
-                    if (updateError) throw updateError;
+if (updateError) throw updateError;
 
-                    if (msgVinculacion) {
-                        msgVinculacion.textContent = '✅ ¡Vinculación exitosa! Ya podés ver su ubicación.';
-                        msgVinculacion.style.color = '#059669';
-                    } else {
-                        alert('✅ ¡Vinculación exitosa!');
-                    }
-                    
-                    localStorage.setItem('rs_usuario_vinculado', usuarioVinculadoId);
+if (msgVinculacion) {
+    msgVinculacion.textContent = '✅ ¡Vinculación exitosa! Ya podés ver su ubicación.';
+    msgVinculacion.style.color = '#059669';
+} else {
+    alert('✅ ¡Vinculación exitosa!');
+}
+
+localStorage.setItem('rs_usuario_vinculado', usuarioVinculadoId);
+await cargarGrupo(); // 👈 MUY IMPORTANTE: recarga el grupo inmediatamente           
 
                 } catch (e) {
                     console.error(e);
