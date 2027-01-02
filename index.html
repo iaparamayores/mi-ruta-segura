@@ -366,9 +366,12 @@
           <h3>Unirme con un código</h3>
           <div class="circulos-form">
             <input id="codigoCirculoRuta" type="text" inputmode="numeric" maxlength="6" placeholder="Código de 6 números">
-            <button class="circulos-secondary" id="unirmeCirculoRuta" type="button">Probar código</button>
-          </div>
-        </div>
+  <button id="btnUnirmeConCodigo" style="margin-top:10px; padding:10px 24px; background:#1976d2; color:white; border:none; border-radius:8px; font-size:16px;">
+    ✅ Unirme
+  </button>
+  <p id="mensajeUnirse" style="margin-top:8px; display:none;"></p>
+</div>
+</div>
         <div class="circulos-section">
           <h3>Mis círculos</h3>
           <div id="listaCirculosRuta"></div>
@@ -2549,147 +2552,125 @@ if (vieja) {
         }
     });
 
-// =========================================================================
-    // 14. SISTEMA DE VINCULACIÓN POR CÓDIGO (VERSIÓN MEJORADA)
+
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', function() {
-        
-        // --- A. LÓGICA PARA EL USUARIO (Mostrar/Generar Código) ---
-        const btnGenerar = document.getElementById('btnGenerarCodigo');
-        const btnCerrar = document.getElementById('btnCerrarCodigo');
-        const codigoGenerado = document.getElementById('codigoGenerado');
-        const codigoTexto = document.getElementById('codigoTexto');
-        
-        if (btnGenerar) {
-            // Solo mostrar si es Usuario
-            btnGenerar.style.display = ES_USUARIO ? 'block' : 'none';
+//  14 SISTEMA DE VINCULACIÓN — CONECTADO A TU PANTALLA DE CÍRCULOS
+// =========================================================================
+window.addEventListener('DOMContentLoaded', function() {
+    
+    // ─── A: AL CREAR UN CÍRCULO → GUARDAR CÓDIGO EN SUPABASE ───
+    const btnCrearCirculo = document.getElementById('btnCrearCirculo');
+    const codigoMostrado = document.getElementById('codigoCirculo'); // Donde ves "370152"
+    const nombreCirculo = document.getElementById('nombreCirculo');
+    const duracionCirculo = document.getElementById('duracionCirculo');
+    
+    if (btnCrearCirculo) {
+        btnCrearCirculo.addEventListener('click', async function() {
+            if (!USER_ID) { alert('⚠️ No hay sesión activa'); return; }
             
-            btnGenerar.addEventListener('click', async function() {
-                try {
-                    // Buscar si ya tiene un código activo
-                    const { data: codigosExistentes, error } = await sb.from('codigos_vinculacion')
-                        .select('codigo')
-                        .eq('adulto_id', USER_ID)
-                        .eq('usada', false)
-                        .limit(1);
-                    
-                    let codigo;
-                    let esCodigoNuevo = false;
-                    
-                    if (codigosExistentes && codigosExistentes.length > 0) { 
-                        // Ya tiene código: mostrarlo (no generar uno nuevo)
-                        codigo = codigosExistentes[0].codigo;
-                    } else {
-                        // No tiene código: generar uno nuevo
-                        codigo = Math.floor(100000 + Math.random() * 900000).toString();
-                        await sb.from('codigos_vinculacion').insert({ 
-                            codigo: codigo, 
-                            adulto_id: USER_ID, 
-                            nombre_adulto: 'Usuario', 
-                            usada: false 
-                        });
-                        esCodigoNuevo = true;
-                    }
-                    
-                    // Mostrar el código en la tarjeta
-                    codigoTexto.textContent = codigo;
-                    
-                    // Cambiar el mensaje según si es nuevo o existente
-                    const tituloCodigo = codigoGenerado.querySelector('p:first-child');
-                    if (tituloCodigo) {
-                        if (esCodigoNuevo) {
-                            tituloCodigo.textContent = '🎉 Tu código de vinculación es:';
-                        } else {
-                            tituloCodigo.textContent = '📋 Tu código de vinculación es:';
-                        }
-                    }
-                    
-                    codigoGenerado.style.display = 'block';
-                    
-                } catch (e) { 
-                    console.error(e); 
-                    alert('❌ Error al generar código'); 
-                }
-            });
-        }
-        if (btnCerrar) { 
-            btnCerrar.addEventListener('click', function() { codigoGenerado.style.display = 'none'; }); 
-        }
-
-        // --- B. LÓGICA PARA EL CUIDADOR (Ingresar Código) ---
-        const btnIngresar = document.getElementById('btnIngresarCodigo');
-        const msgVinculacion = document.getElementById('msgVinculacion');
-
-        if (btnIngresar) {
-            // Solo mostrar si es Cuidador
-            btnIngresar.style.display = ES_USUARIO ? 'none' : 'block';
-
-            btnIngresar.addEventListener('click', async function() {
-                const codigoIngresado = prompt('🔗 Ingresá el código de 6 dígitos que te dio tu familiar:');
+            // ✅ Generar código de 6 dígitos
+            const codigo = Math.floor(100000 + Math.random() * 900000).toString();
+            
+            // ✅ Guardar en Supabase
+            try {
+                await sb.from('codigos_vinculacion').insert({
+                    codigo: codigo,
+                    adulto_id: USER_ID,
+                    nombre_adulto: nombreCirculo?.value || 'Mi círculo',
+                    tipo_vinculo: 'familiar',
+                    compartir_mutuo: false,
+                    esta_compartiendo: true,
+                    usada: false
+                });
                 
-                if (!codigoIngresado || codigoIngresado.length !== 6) {
-                    alert('❌ El código debe tener exactamente 6 números.');
+                // Mostrar el código en pantalla
+                if (codigoMostrado) codigoMostrado.textContent = codigo;
+                console.log('✅ Código creado:', codigo);
+                
+            } catch (e) {
+                console.error('❌ Error guardando código:', e);
+                alert('❌ Error al crear el círculo');
+            }
+        });
+    }
+    
+    // ─── B: BOTÓN "UNIRME" — VALIDAR CÓDIGO Y VINCULAR ───
+    const btnUnirme = document.getElementById('btnUnirmeConCodigo');
+    const inputCodigo = document.getElementById('inputCodigoUnirse');
+    const mensajeUnirse = document.getElementById('mensajeUnirse');
+    
+    if (btnUnirme && inputCodigo) {
+        // También permitir presionar Enter
+        inputCodigo.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') btnUnirme.click();
+        });
+        
+        btnUnirme.addEventListener('click', async function() {
+            const codigoIngresado = inputCodigo.value.trim();
+            
+            // Validaciones simples
+            if (!codigoIngresado) {
+                mostrarMensaje('⚠️ Escribí el código de 6 números', 'orange');
+                return;
+            }
+            if (codigoIngresado.length !== 6) {
+                mostrarMensaje('⚠️ El código debe tener 6 dígitos', 'orange');
+                return;
+            }
+            
+            mostrarMensaje('⏳ Buscando código...', 'orange');
+            
+            try {
+                // 1️⃣ Buscar el código en la base de datos
+                const { data, error } = await sb.from('codigos_vinculacion')
+                    .select('*')
+                    .eq('codigo', codigoIngresado)
+                    .eq('usada', false)
+                    .single();
+                
+                if (error || !data) {
+                    mostrarMensaje('❌ Código no válido o ya usado', 'red');
                     return;
                 }
-
-                if (msgVinculacion) {
-                    msgVinculacion.textContent = '⏳ Buscando código...';
-                    msgVinculacion.style.display = 'block';
-                    msgVinculacion.style.color = '#d97706';
+                
+                // 2️⃣ MARCAR COMO USADO Y GUARDAR EL VÍNCULO
+                const { error: updateError } = await sb.from('codigos_vinculacion')
+                    .update({
+                        cuidador_id: USER_ID,
+                        usada: true
+                    })
+                    .eq('id', data.id);
+                
+                if (updateError) throw updateError;
+                
+                // ✅ ÉXITO
+                mostrarMensaje('✅ ¡Vinculado! Ya formás parte del círculo', 'green');
+                localStorage.setItem('rs_usuario_vinculado', data.adulto_id);
+                
+                // Recargar grupo automáticamente
+                if (typeof cargarGrupo === 'function') {
+                    await cargarGrupo();
                 }
+                
+                // Limpiar el input
+                inputCodigo.value = '';
+                
+            } catch (e) {
+                console.error('❌ Error:', e);
+                mostrarMensaje('❌ Error de conexión. Intentá nuevamente.', 'red');
+            }
+        });
+    }
+    
+    function mostrarMensaje(texto, color) {
+        if (!mensajeUnirse) return;
+        mensajeUnirse.textContent = texto;
+        mensajeUnirse.style.display = 'block';
+        mensajeUnirse.style.color = color === 'green' ? '#059669' : 
+                                      color === 'orange' ? '#d97706' : '#dc2626';
+    }
+});
 
-                try {
-                    const { data, error } = await sb.from('codigos_vinculacion')
-                        .select('adulto_id')
-                        .eq('codigo', codigoIngresado)
-                        .eq('usada', false)
-                        .single();
-
-                    if (error || !data) {
-                        if (msgVinculacion) {
-                            msgVinculacion.textContent = '❌ Código no válido o ya usado.';
-                            msgVinculacion.style.color = '#dc2626';
-                        } else {
-                            alert('❌ Código no válido o ya usado.');
-                        }
-                        return;
-                    }
-
-                    const usuarioVinculadoId = data.adulto_id;
-
-                    // Actualizamos la fila del cuidador actual para guardar a quién cuida
-// 🟢 ESTO ES LO QUE QUEDA:
-const { error: updateError } = await sb.from('codigos_vinculacion')
-    .update({
-        cuidador_id: USER_ID,
-        usada: true
-    })
-    .eq('id', data.id);
-
-if (updateError) throw updateError;
-
-if (msgVinculacion) {
-    msgVinculacion.textContent = '✅ ¡Vinculación exitosa! Ya podés ver su ubicación.';
-    msgVinculacion.style.color = '#059669';
-} else {
-    alert('✅ ¡Vinculación exitosa!');
-}
-
-localStorage.setItem('rs_usuario_vinculado', usuarioVinculadoId);
-await cargarGrupo(); // 👈 MUY IMPORTANTE: recarga el grupo inmediatamente           
-
-                } catch (e) {
-                    console.error(e);
-                    if (msgVinculacion) {
-                        msgVinculacion.textContent = '❌ Error de conexión.';
-                        msgVinculacion.style.color = '#dc2626';
-                    } else {
-                        alert('❌ Error de conexión.');
-                    }
-                }
-            });
-        }
-    });
 
     // =========================================================================
     // 15. INICIALIZACIÓN FINAL Y INDICADOR DE NUBE
