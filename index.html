@@ -3266,7 +3266,6 @@ window.addEventListener('DOMContentLoaded', function() {
     console.log('🔍 Permiso notificación:', Notification.permission);
         
 
-
 // =========================================================================
     // BOTÓN REACTIVAR NOTIFICACIONES - CON DIAGNÓSTICO COMPLETO
     // =========================================================================
@@ -3407,74 +3406,149 @@ window.addEventListener('DOMContentLoaded', function() {
     }
 
 
-    // =====================================================================
-    // PROTOTIPO LOCAL DE CÍRCULOS DE RUTA SEGURA
-    // =====================================================================
-    const CIRCULOS_RUTA_KEY = 'rs_circulos_prototipo_v1';
-    const panelCirculos = document.getElementById('panelCirculos');
-    const listaCirculosRuta = document.getElementById('listaCirculosRuta');
+    
+// =====================================================================
+// PROTOTIPO LOCAL DE CÍRCULOS DE RUTA SEGURA
+// =====================================================================
+const CIRCULOS_RUTA_KEY = 'rs_circulos_prototipo_v1';
+const panelCirculos = document.getElementById('panelCirculos');
+const listaCirculosRuta = document.getElementById('listaCirculosRuta');
 
-    function leerCirculosRuta() {
-        try { return JSON.parse(localStorage.getItem(CIRCULOS_RUTA_KEY) || '[]'); }
-        catch (_) { return []; }
+function leerCirculosRuta() {
+    try { return JSON.parse(localStorage.getItem(CIRCULOS_RUTA_KEY) || '[]'); }
+    catch (_) { return []; }
+}
+function guardarCirculosRuta(items) { localStorage.setItem(CIRCULOS_RUTA_KEY, JSON.stringify(items)); }
+function codigoCirculoRuta() { return String(Math.floor(100000 + Math.random() * 900000)); }
+function fechaCirculoRuta(value) {
+    if (!value) return 'Sin vencimiento';
+    return new Date(value).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function etiquetaTipoCirculo(value) {
+    return ({ familia:'Familia', amigos:'Amigos', viaje:'Viaje', escuela:'Escuela', deporte:'Deporte' })[value] || 'Círculo';
+}
+function escapeCirculo(value) {
+    return String(value || '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+}
+function renderCirculosRuta() {
+    const items = leerCirculosRuta();
+    if (!items.length) {
+        listaCirculosRuta.innerHTML = '<div class="circulo-empty">Todavía no tenés círculos.<br>Creá uno para probar cómo funcionará tu red de confianza.</div>';
+        return;
     }
-    function guardarCirculosRuta(items) { localStorage.setItem(CIRCULOS_RUTA_KEY, JSON.stringify(items)); }
-    function codigoCirculoRuta() { return String(Math.floor(100000 + Math.random() * 900000)); }
-    function fechaCirculoRuta(value) {
-        if (!value) return 'Sin vencimiento';
-        return new Date(value).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+    listaCirculosRuta.innerHTML = items.map(item => `
+      <article class="circulo-card">
+        <div class="circulo-card-head"><div><strong>${escapeCirculo(item.name)}</strong><small>${escapeCirculo(etiquetaTipoCirculo(item.type))} · ${item.members.length} miembro(s)<br>Vence: ${fechaCirculoRuta(item.expiresAt)}</small></div><span class="circulo-badge">${item.status === 'active' ? 'ACTIVO' : 'FINALIZADO'}</span></div>
+        <div class="circulo-code"><span>${item.code}</span><button class="circulos-secondary copiar-codigo-circulo" data-code="${item.code}" type="button">Copiar</button></div>
+        <div class="circulo-actions"><button class="circulos-secondary finalizar-circulo" data-id="${item.id}" type="button">${item.status === 'active' ? 'Finalizar círculo' : 'Reabrir'}</button></div>
+      </article>`).join('');
+}
+function openPanelCirculos() {
+    if (!panelCirculos) return;
+    panelCirculos.classList.add('visible'); panelCirculos.setAttribute('aria-hidden', 'false'); renderCirculosRuta();
+}
+function closePanelCirculos() {
+    if (!panelCirculos) return;
+    panelCirculos.classList.remove('visible'); panelCirculos.setAttribute('aria-hidden', 'true');
+}
+document.getElementById('cerrarCirculos')?.addEventListener('click', closePanelCirculos);
+panelCirculos?.addEventListener('click', event => { if (event.target === panelCirculos) closePanelCirculos(); });
+
+document.getElementById('crearCirculoRuta')?.addEventListener('click', async () => {
+    const name = document.getElementById('circuloNombre').value.trim();
+    const type = document.getElementById('circuloTipo').value;
+    const hours = Number(document.getElementById('circuloDuracion').value);
+    if (!name) { alert('Escribí un nombre para el círculo.'); return; }
+    const now = Date.now();
+    const nuevoCodigo = codigoCirculoRuta();
+    
+    const items = leerCirculosRuta();
+    items.unshift({ 
+        id: (crypto.randomUUID ? crypto.randomUUID() : `circle-${now}`), 
+        name, 
+        type, 
+        code: nuevoCodigo, 
+        createdAt: new Date(now).toISOString(), 
+        expiresAt: hours ? new Date(now + hours * 3600000).toISOString() : null, 
+        status:'active', 
+        members:[{ userId: typeof USER_ID !== 'undefined' ? USER_ID : 'local', role:'administrador', name:'Este dispositivo' }] 
+    });
+    guardarCirculosRuta(items); 
+    document.getElementById('circuloNombre').value = ''; 
+    renderCirculosRuta();
+
+    // ✅ GUARDAMOS EL CÓDIGO EN SUPABASE
+    if (USER_ID) {
+        try {
+            await sb.from('codigos_vinculacion').insert({
+                codigo: nuevoCodigo,
+                adulto_id: USER_ID,
+                nombre_adulto: name,
+                tipo_vinculo: 'familiar',
+                compartir_mutuo: false,
+                esta_compartiendo: true,
+                usada: false
+            });
+            console.log('✅ Código guardado en Supabase:', nuevoCodigo);
+            alert('✅ Círculo creado. Compartí el código con las personas de confianza.');
+        } catch (e) {
+            console.error('❌ Error guardando código en Supabase:', e);
+            alert('❌ El círculo se guardó en el prototipo, pero hubo un error al conectar con la base.');
+        }
+    } else {
+        alert('⚠️ Círculo creado solo en prototipo. No hay sesión para guardarlo en Supabase.');
     }
-    function etiquetaTipoCirculo(value) {
-        return ({ familia:'Familia', amigos:'Amigos', viaje:'Viaje', escuela:'Escuela', deporte:'Deporte' })[value] || 'Círculo';
+});
+
+document.getElementById('unirmeCirculoRuta')?.addEventListener('click', async () => {
+    const code = document.getElementById('codigoCirculoRuta').value.trim();
+
+    if (!code || code.length !== 6) {
+        alert('⚠️ El código debe tener 6 números');
+        return;
     }
-    function escapeCirculo(value) {
-        return String(value || '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
-    }
-    function renderCirculosRuta() {
-        const items = leerCirculosRuta();
-        if (!items.length) {
-            listaCirculosRuta.innerHTML = '<div class="circulo-empty">Todavía no tenés círculos.<br>Creá uno para probar cómo funcionará tu red de confianza.</div>';
+
+    try {
+        // 🔍 BUSCAMOS EL CÓDIGO EN SUPABASE (SIN .single())
+        const { data, error } = await sb.from('codigos_vinculacion')
+            .select('*')
+            .eq('codigo', code)
+            .eq('usada', false);
+
+        if (error || !data || data.length === 0) {
+            alert('❌ Código no válido o ya usado. Generá uno nuevo.');
             return;
         }
-        listaCirculosRuta.innerHTML = items.map(item => `
-          <article class="circulo-card">
-            <div class="circulo-card-head"><div><strong>${escapeCirculo(item.name)}</strong><small>${escapeCirculo(etiquetaTipoCirculo(item.type))} · ${item.members.length} miembro(s)<br>Vence: ${fechaCirculoRuta(item.expiresAt)}</small></div><span class="circulo-badge">${item.status === 'active' ? 'ACTIVO' : 'FINALIZADO'}</span></div>
-            <div class="circulo-code"><span>${item.code}</span><button class="circulos-secondary copiar-codigo-circulo" data-code="${item.code}" type="button">Copiar</button></div>
-            <div class="circulo-actions"><button class="circulos-secondary finalizar-circulo" data-id="${item.id}" type="button">${item.status === 'active' ? 'Finalizar círculo' : 'Reabrir'}</button></div>
-          </article>`).join('');
+
+        const circuloEncontrado = data[0];
+
+        // ✅ MARCAMOS EL CÓDIGO COMO USADO Y GUARDAMOS EL CUIDADOR
+        const { error: updateError } = await sb.from('codigos_vinculacion')
+            .update({
+                cuidador_id: USER_ID,
+                usada: true
+            })
+            .eq('id', circuloEncontrado.id);
+
+        if (updateError) throw updateError;
+
+        localStorage.setItem('rs_usuario_vinculado', circuloEncontrado.adulto_id);
+        await cargarGrupo();
+
+        alert('✅ ¡Vinculación exitosa! Ya formás parte del círculo.');
+
+    } catch (e) {
+        console.error(e);
+        alert('❌ Error de conexión. Volvé a intentarlo.');
     }
-    function openPanelCirculos() {
-        if (!panelCirculos) return;
-        panelCirculos.classList.add('visible'); panelCirculos.setAttribute('aria-hidden', 'false'); renderCirculosRuta();
-    }
-    function closePanelCirculos() {
-        if (!panelCirculos) return;
-        panelCirculos.classList.remove('visible'); panelCirculos.setAttribute('aria-hidden', 'true');
-    }
-    document.getElementById('cerrarCirculos')?.addEventListener('click', closePanelCirculos);
-    panelCirculos?.addEventListener('click', event => { if (event.target === panelCirculos) closePanelCirculos(); });
-    document.getElementById('crearCirculoRuta')?.addEventListener('click', () => {
-        const name = document.getElementById('circuloNombre').value.trim();
-        const type = document.getElementById('circuloTipo').value;
-        const hours = Number(document.getElementById('circuloDuracion').value);
-        if (!name) { alert('Escribí un nombre para el círculo.'); return; }
-        const now = Date.now();
-        const items = leerCirculosRuta();
-        items.unshift({ id: (crypto.randomUUID ? crypto.randomUUID() : `circle-${now}`), name, type, code: codigoCirculoRuta(), createdAt: new Date(now).toISOString(), expiresAt: hours ? new Date(now + hours * 3600000).toISOString() : null, status:'active', members:[{ userId: typeof USER_ID !== 'undefined' ? USER_ID : 'local', role:'administrador', name:'Este dispositivo' }] });
-        guardarCirculosRuta(items); document.getElementById('circuloNombre').value = ''; renderCirculosRuta(); alert('Círculo creado. Compartí el código con las personas de confianza.');
-    });
-    document.getElementById('unirmeCirculoRuta')?.addEventListener('click', () => {
-        const code = document.getElementById('codigoCirculoRuta').value.trim();
-        const found = leerCirculosRuta().find(item => item.code === code);
-        if (!found) { alert('En este prototipo local no se encontró ese código. En la versión Supabase, el código se validará entre celulares.'); return; }
-        alert(`El código pertenece a “${found.name}”. La vinculación entre dispositivos se habilita al conectar Supabase.`);
-    });
-    listaCirculosRuta?.addEventListener('click', event => {
-        const copy = event.target.closest('.copiar-codigo-circulo');
-        if (copy) { navigator.clipboard?.writeText(copy.dataset.code).then(() => alert('Código copiado.')).catch(() => alert(`Código: ${copy.dataset.code}`)); return; }
-        const finish = event.target.closest('.finalizar-circulo');
-        if (finish) { const items = leerCirculosRuta(); const item = items.find(x => x.id === finish.dataset.id); if (item) { item.status = item.status === 'active' ? 'closed' : 'active'; guardarCirculosRuta(items); renderCirculosRuta(); } }
-    });
+});
+
+listaCirculosRuta?.addEventListener('click', event => {
+    const copy = event.target.closest('.copiar-codigo-circulo');
+    if (copy) { navigator.clipboard?.writeText(copy.dataset.code).then(() => alert('Código copiado.')).catch(() => alert(`Código: ${copy.dataset.code}`)); return; }
+    const finish = event.target.closest('.finalizar-circulo');
+    if (finish) { const items = leerCirculosRuta(); const item = items.find(x => x.id === finish.dataset.id); if (item) { item.status = item.status === 'active' ? 'closed' : 'active'; guardarCirculosRuta(items); renderCirculosRuta(); } }
+});
 
     </script>
     
